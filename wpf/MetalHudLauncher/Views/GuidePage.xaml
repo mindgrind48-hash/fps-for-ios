@@ -26,7 +26,7 @@
                     Margin="0,3,0,0"
                     FontSize="12.5"
                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                    Text="了解工作原理、边界与设备端替代方案。" />
+                    Text="Learn how it works, understand its limitations, and explore the on-device alternative." />
             </StackPanel>
 
             <Grid Grid.Row="1">
@@ -44,7 +44,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="工作原理" />
+                            Text="How It Works" />
                         <Border
                             Margin="0,10,0,0"
                             Padding="0,10"
@@ -65,14 +65,14 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="设置里的开关对 App Store 应用无效"
+                                        Text="The Settings Toggle Does Not Work for App Store Apps"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
-                                        Text="App Store 应用没有 get-task-allow entitlement，系统「显示图形 HUD」只对调试构建和自签应用生效。"
+                                        Text="App Store apps do not have the get-task-allow entitlement. The system “Show Graphics HUD” toggle only works with debug builds and self-signed apps."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -97,14 +97,14 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="在启动时注入环境变量"
+                                        Text="Set the Environment Variable at Launch"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
-                                        Text="进程启动时读取 MTL_HUD_ENABLED=1，不检查签名，因此能对 App Store 应用显示 FPS、帧间隔与 GPU 时间。"
+                                        Text="The process reads MTL_HUD_ENABLED=1 at launch. It does not check the app signature, so the HUD can show FPS, frame time, and GPU time in App Store apps."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -129,7 +129,7 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="Windows 上的等价做法"
+                                        Text="The Windows Equivalent"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
@@ -139,7 +139,7 @@
                                         TextWrapping="Wrap">
                                         <Run Text="调用 " />
                                         <Run FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Text="pymobiledevice3 developer dvt launch --env MTL_HUD_ENABLED=1 &lt;bundle-id&gt;" />
-                                        <Run Text=" 完成启动，不需要 Mac 或 Xcode。" />
+                                        <Run Text="  to launch the app. No Mac or Xcode is required." />
                                     </TextBlock>
                                 </StackPanel>
                             </Grid>
@@ -156,7 +156,7 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="已知限制" />
+                            Text="Known Limitations" />
                         <Border
                             Margin="0,10,0,0"
                             Padding="0,10"
@@ -177,14 +177,14 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="只能通过本工具启动"
+                                        Text="Launch Apps Through This Tool"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
-                                        Text="环境变量是进程级的，每次测量都要从电脑启动一次。想脱离电脑，可使用设备端版本。"
+                                        Text="The environment variable is process-specific, so you must launch the app from your PC each time you measure. Use the on-device version to work without a computer."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -209,14 +209,14 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="反作弊游戏可能不行"
+                                        Text="Anti-Cheat May Block Some Games"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
-                                        Text="部分游戏检测到调试方式启动会拒绝运行或闪退，这类游戏本方案走不通。"
+                                        Text="Some games may detect a developer-service launch and refuse to run or crash. This tool cannot work with those games."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -241,14 +241,14 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="只对 Metal 渲染进程生效"
+                                        Text="Only Works with Metal Apps"
                                         TextWrapping="Wrap" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
-                                        Text="不会出现在系统 UI、Safari 或设置界面；主流游戏都走 Metal。"
+                                        Text="The HUD does not appear in system UI, Safari, or Settings. Most major games use Metal."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -275,13 +275,13 @@
                             FontSize="11"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                            Text="设备端版本" />
+                            Text="On-Device Version" />
                         <TextBlock
                             Margin="0,2,0,0"
                             FontFamily="Segoe UI Variable Display, Segoe UI"
                             FontSize="20"
                             FontWeight="SemiBold"
-                            Text="不用电脑，也能看 HUD" />
+                            Text="View the HUD Without a Computer" />
                         <TextBlock
                             MaxWidth="640"
                             Margin="0,4,0,0"
@@ -289,7 +289,7 @@
                             FontSize="12.5"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                             LineHeight="19"
-                            Text="iOS-MetalHUD-Injector 把同样的能力装进 iPad：配对、HUD 配置、已安装应用与隧道日志都在一屏。"
+                            Text="iOS-MetalHUD-Injector brings the same capability to your iPad. Pairing, HUD settings, installed apps, and tunnel logs are all in one place."
                             TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel
@@ -299,13 +299,13 @@
                         <ui:Button
                             Appearance="Secondary"
                             Click="Injector_Click"
-                            Content="在 GitHub 查看"
+                            Content="View on GitHub"
                             Icon="{ui:SymbolIcon Open24}" />
                         <ui:Button
                             Margin="0,6,0,0"
                             Appearance="Transparent"
                             Click="Env_Click"
-                            Content="检查本机运行环境" />
+                            Content="Check This PC's Environment" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -316,7 +316,7 @@
                 HorizontalAlignment="Center"
                 FontSize="11.5"
                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                Text="界面基于 Fluent 2 设计语言构建，使用 WPF UI 的 FluentWindow、NavigationView 与主题令牌。" />
+                Text="The interface follows the Fluent 2 design language and uses WPF UI's FluentWindow, NavigationView, and theme resources." />
         </Grid>
     </ScrollViewer>
 </Page>
