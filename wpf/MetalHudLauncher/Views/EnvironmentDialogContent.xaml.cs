@@ -67,7 +67,7 @@ public partial class EnvironmentDialogContent : UserControl
         {
             SummaryBadge.Content = "All Set";
             SummaryBadge.Appearance = ControlAppearance.Success;
-            StatusText.Text = "All Set，可以用了。";
+            StatusText.Text = "Everything is ready to use.";
             StatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorSuccessBrush");
         }
         else
