@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 运行时产物（本地日志，不进仓库）
+启动日志.txt
+*.log
+settings.json
+
+# .NET / WPF 构建产物
+wpf/**/bin/
+wpf/**/obj/
+dist/
+
+# 截图存证（本地产物不进仓库，但 README 用的文档图要留）
+*.png
+*.jpg
+*.webp
+!screenshots/
+!screenshots/*.png
+!screenshots/*.jpg
+!screenshots/*.webp
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
