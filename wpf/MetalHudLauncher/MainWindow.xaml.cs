@@ -84,7 +84,7 @@ public partial class MainWindow : FluentWindow
         _envOpen = true;
         var dialog = new ContentDialog(RootContentDialog)
         {
-            Title = "运行环境",
+            Title = "Environment",
             IsFooterVisible = false,
             CloseButtonText = "",
         };
@@ -99,7 +99,7 @@ public partial class MainWindow : FluentWindow
         if (_launchOpen || _state.IsLaunching) return;
         if (_state.IsPreview)
         {
-            ShowToast("预览模式", "当前显示的是示例数据，不会真正启动应用。", false);
+            ShowToast("Preview Mode", "You are viewing sample data. No app will actually be launched.", false);
             return;
         }
         _launchOpen = true;
@@ -107,10 +107,10 @@ public partial class MainWindow : FluentWindow
         {
             var dialog = new ContentDialog(RootContentDialog)
             {
-                Title = "确认启动",
+                Title = "Confirm Launch",
                 Content = BuildLaunchContent(app),
-                PrimaryButtonText = "启动应用",
-                CloseButtonText = "取消",
+                PrimaryButtonText = "Launch App",
+                CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
             };
             var result = await dialog.ShowAsync();
@@ -179,14 +179,14 @@ public partial class MainWindow : FluentWindow
         root.Children.Add(header);
 
         var metaPanel = new StackPanel();
-        var mode = _state.InjectHud ? "注入 MTL_HUD_ENABLED=1" : "不注入（对照组）";
+        var mode = _state.InjectHud ? "Inject MTL_HUD_ENABLED=1" : "Disabled (comparison run)";
         if (!string.IsNullOrWhiteSpace(_state.Scale))
         {
-            mode += $" · 缩放 {_state.Scale.Trim()}";
+            mode += $" · Scale {_state.Scale.Trim()}";
         }
-        AddMetaRow(metaPanel, "启动方式", mode);
-        AddMetaRow(metaPanel, "旧实例", _state.KillFirst ? "启动前结束" : "保留运行");
-        AddMetaRow(metaPanel, "目标设备", $"{_state.DeviceName} · {_state.ConnectionText}");
+        AddMetaRow(metaPanel, "Launch Mode", mode);
+        AddMetaRow(metaPanel, "Existing App", _state.KillFirst ? "Close before launch" : "Leave running");
+        AddMetaRow(metaPanel, "Target Device", $"{_state.DeviceName} · {_state.ConnectionText}");
         var metaBorder = new Border
         {
             Margin = new Thickness(0, 12, 0, 0),
@@ -205,8 +205,8 @@ public partial class MainWindow : FluentWindow
             IsOpen = true,
             IsClosable = false,
             Severity = InfoBarSeverity.Informational,
-            Title = "启动后会发生什么？",
-            Message = "HUD 会出现在 iPad 屏幕右上角。仅通过本工具启动时出现；在 iPad 主屏幕点图标启动不会带上 HUD。",
+            Title = "What Happens After Launch?",
+            Message = "The HUD should appear in the upper-right corner of your iPad screen. It appears only when the app is launched through this tool; launching from the iPad Home Screen will not enable it.",
         });
         return root;
     }
@@ -269,7 +269,7 @@ public partial class MainWindow : FluentWindow
     private void UpdateThemeButton()
     {
         var isDark = ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark;
-        ThemeButton.Content = isDark ? "切换到浅色" : "切换到深色";
+        ThemeButton.Content = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
         ThemeButton.Icon = new SymbolIcon(isDark ? SymbolRegular.WeatherSunny24 : SymbolRegular.WeatherMoon24);
     }
 
