@@ -22,7 +22,7 @@ public static class AppPaths
                 dir = dir.Parent;
             }
         }
-        throw new InvalidOperationException("找不到 hud_bridge.py，请从项目目录或仓库的 dist 目录运行。");
+        throw new InvalidOperationException("Could not find hud_bridge.py. Run the app from the project folder or the repository's dist folder.");
     }
 
     private static string FindPython()
@@ -46,7 +46,7 @@ public static class AppPaths
             }
             catch
             {
-                // 忽略 PATH 中的非法片段。
+                // Ignore invalid PATH entries.
             }
         }
 
