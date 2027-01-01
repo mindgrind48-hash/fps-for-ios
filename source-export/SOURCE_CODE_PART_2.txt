@@ -1,0 +1,1374 @@
+FPS-FOR-IOS — COMPLETE SOURCE EXPORT / PART 2 OF 3Branch: mainExport contents: WPF application C# source, project configuration, manifest and code-behind files.Each section below is the complete text of the named repository file.
+========================================================================================
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/App.xaml
+========================================================================================
+
+<Application
+    x:Class="MetalHudLauncher.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MetalHudLauncher"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Light" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+            <local:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <local:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/App.xaml.cs
+========================================================================================
+
+using System.Windows;
+using MetalHudLauncher.Services;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
+
+namespace MetalHudLauncher;
+
+public partial class App : Application
+{
+    public LauncherState State { get; private set; } = null!;
+    public AppSettings Settings { get; private set; } = null!;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        Settings = AppSettings.Load();
+        ApplicationTheme theme;
+        if (Settings.Theme == "dark")
+        {
+            theme = ApplicationTheme.Dark;
+        }
+        else if (Settings.Theme == "light")
+        {
+            theme = ApplicationTheme.Light;
+        }
+        else
+        {
+            var systemTheme = ApplicationThemeManager.GetSystemTheme();
+            theme = systemTheme == SystemTheme.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+        }
+        if (theme == ApplicationTheme.Unknown)
+        {
+            theme = ApplicationTheme.Light;
+        }
+        ApplicationThemeManager.Apply(theme, WindowBackdropType.Mica, true);
+
+        var preview = e.Args.Any(a => string.Equals(a, "--preview", StringComparison.OrdinalIgnoreCase));
+        State = new LauncherState(preview);
+        var window = new MainWindow(State, Settings);
+        MainWindow = window;
+        window.Show();
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Controls/StatusBadge.xaml.cs
+========================================================================================
+
+using System.Windows;
+using System.Windows.Controls;
+
+namespace MetalHudLauncher.Controls;
+
+public partial class StatusBadge : UserControl
+{
+    public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
+        nameof(Text), typeof(string), typeof(StatusBadge),
+        new PropertyMetadata("未连接", OnVisualChanged));
+
+    public static readonly DependencyProperty KindProperty = DependencyProperty.Register(
+        nameof(Kind), typeof(string), typeof(StatusBadge),
+        new PropertyMetadata("offline", OnVisualChanged));
+
+    public StatusBadge()
+    {
+        InitializeComponent();
+        Apply();
+    }
+
+    public string Text
+    {
+        get => (string)GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
+    }
+
+    public string Kind
+    {
+        get => (string)GetValue(KindProperty);
+        set => SetValue(KindProperty, value);
+    }
+
+    private static void OnVisualChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is StatusBadge badge)
+        {
+            badge.Apply();
+        }
+    }
+
+    private void Apply()
+    {
+        if (Label is null || Dot is null || Root is null)
+        {
+            return;
+        }
+        Label.Text = Text ?? "";
+        var dotKey = "SystemFillColorNeutralBrush";
+        var bgKey = "SubtleFillColorSecondaryBrush";
+        switch (Kind)
+        {
+            case "connected":
+                dotKey = "SystemFillColorSuccessBrush";
+                bgKey = "SystemFillColorSuccessBackgroundBrush";
+                break;
+            case "preview":
+                dotKey = "AccentFillColorDefaultBrush";
+                bgKey = "SystemFillColorAttentionBackgroundBrush";
+                break;
+            case "checking":
+                dotKey = "SystemFillColorCautionBrush";
+                bgKey = "SystemFillColorCautionBackgroundBrush";
+                break;
+            case "offline":
+                dotKey = "SystemFillColorCriticalBrush";
+                bgKey = "SystemFillColorCriticalBackgroundBrush";
+                break;
+        }
+        Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dotKey);
+        Root.SetResourceReference(Border.BackgroundProperty, bgKey);
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Converters.cs
+========================================================================================
+
+using System.Globalization;
+using System.Windows;
+using System.Windows.Data;
+
+namespace MetalHudLauncher;
+
+public sealed class BoolToVisibilityConverter : IValueConverter
+{
+    public bool Invert { get; set; }
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var flag = value is bool b && b;
+        if (Invert)
+        {
+            flag = !flag;
+        }
+        return flag ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return Binding.DoNothing;
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/MainWindow.xaml.cs
+========================================================================================
+
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using MetalHudLauncher.Services;
+using MetalHudLauncher.Views;
+using Wpf.Ui;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
+using Border = System.Windows.Controls.Border;
+using Button = Wpf.Ui.Controls.Button;
+using FontWeights = System.Windows.FontWeights;
+using Grid = System.Windows.Controls.Grid;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using StackPanel = System.Windows.Controls.StackPanel;
+using TextBlock = System.Windows.Controls.TextBlock;
+using Thickness = System.Windows.Thickness;
+using VerticalAlignment = System.Windows.VerticalAlignment;
+
+namespace MetalHudLauncher;
+
+public partial class MainWindow : FluentWindow
+{
+    private readonly LauncherState _state;
+    private readonly AppSettings _settings;
+    private readonly SnackbarService _snackbar = new();
+    private bool _started;
+    private bool _envOpen;
+    private bool _launchOpen;
+
+    public MainWindow(LauncherState state, AppSettings settings)
+    {
+        _state = state;
+        _settings = settings;
+        InitializeComponent();
+        DataContext = _state;
+        _snackbar.SetSnackbarPresenter(SnackbarPresenter);
+        _state.PropertyChanged += State_PropertyChanged;
+        _state.ToastRequested += OnToastRequested;
+        Loaded += MainWindow_Loaded;
+        UpdateThemeButton();
+        UpdateSideStatus();
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_started) return;
+        _started = true;
+        RootNavigation.Navigate(typeof(LaunchPage));
+        await _state.RefreshAsync();
+    }
+
+    public void ShowToast(string title, string message, bool success)
+    {
+        _snackbar.Show(
+            title,
+            message,
+            success ? ControlAppearance.Success : ControlAppearance.Danger,
+            new SymbolIcon(success ? SymbolRegular.CheckmarkCircle24 : SymbolRegular.ErrorCircle24),
+            TimeSpan.FromSeconds(2.8));
+    }
+
+    private void OnToastRequested(string title, string message, bool success)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => ShowToast(title, message, success)));
+            return;
+        }
+        ShowToast(title, message, success);
+    }
+
+    public void NavigateToLaunch()
+    {
+        RootNavigation.Navigate(typeof(LaunchPage));
+    }
+
+    public Task ShowEnvironmentDialogAsync()
+    {
+        if (_envOpen)
+        {
+            return Task.CompletedTask;
+        }
+        _envOpen = true;
+        var dialog = new ContentDialog(RootContentDialog)
+        {
+            Title = "运行环境",
+            IsFooterVisible = false,
+            CloseButtonText = "",
+        };
+        dialog.Closed += (_, _) => _envOpen = false;
+        dialog.Content = new EnvironmentDialogContent(_state, dialog);
+        _ = dialog.ShowAsync();
+        return Task.CompletedTask;
+    }
+
+    public async Task ShowLaunchConfirmAsync(AppInfo app)
+    {
+        if (_launchOpen || _state.IsLaunching) return;
+        if (_state.IsPreview)
+        {
+            ShowToast("预览模式", "当前显示的是示例数据，不会真正启动应用。", false);
+            return;
+        }
+        _launchOpen = true;
+        try
+        {
+            var dialog = new ContentDialog(RootContentDialog)
+            {
+                Title = "确认启动",
+                Content = BuildLaunchContent(app),
+                PrimaryButtonText = "启动应用",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                await _state.LaunchAsync(app);
+            }
+        }
+        finally
+        {
+            _launchOpen = false;
+        }
+    }
+
+    private StackPanel BuildLaunchContent(AppInfo app)
+    {
+        var root = new StackPanel { MaxWidth = 440, Margin = new Thickness(0, 6, 0, 4) };
+
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var tileText = new TextBlock
+        {
+            Text = app.Initial,
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        tileText.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        var tile = new Border
+        {
+            Width = 42,
+            Height = 42,
+            CornerRadius = new CornerRadius(10),
+            Child = tileText,
+        };
+        tile.SetResourceReference(Border.BackgroundProperty, "SystemFillColorAttentionBackgroundBrush");
+
+        var titlePanel = new StackPanel
+        {
+            Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        titlePanel.Children.Add(new TextBlock
+        {
+            Text = app.Name,
+            FontSize = 16,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        var bidText = new TextBlock
+        {
+            Text = app.Bid,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 11.5,
+            Margin = new Thickness(0, 1, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        bidText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        titlePanel.Children.Add(bidText);
+        Grid.SetColumn(titlePanel, 1);
+        header.Children.Add(tile);
+        header.Children.Add(titlePanel);
+        root.Children.Add(header);
+
+        var metaPanel = new StackPanel();
+        var mode = _state.InjectHud ? "注入 MTL_HUD_ENABLED=1" : "不注入（对照组）";
+        if (!string.IsNullOrWhiteSpace(_state.Scale))
+        {
+            mode += $" · 缩放 {_state.Scale.Trim()}";
+        }
+        AddMetaRow(metaPanel, "启动方式", mode);
+        AddMetaRow(metaPanel, "旧实例", _state.KillFirst ? "启动前结束" : "保留运行");
+        AddMetaRow(metaPanel, "目标设备", $"{_state.DeviceName} · {_state.ConnectionText}");
+        var metaBorder = new Border
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+            Padding = new Thickness(4, 12, 12, 2),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Child = metaPanel,
+        };
+        metaBorder.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+        metaBorder.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        root.Children.Add(metaBorder);
+
+        root.Children.Add(new InfoBar
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+            IsOpen = true,
+            IsClosable = false,
+            Severity = InfoBarSeverity.Informational,
+            Title = "启动后会发生什么？",
+            Message = "HUD 会出现在 iPad 屏幕右上角。仅通过本工具启动时出现；在 iPad 主屏幕点图标启动不会带上 HUD。",
+        });
+        return root;
+    }
+
+    private static void AddMetaRow(StackPanel parent, string label, string value)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var labelText = new TextBlock
+        {
+            Text = label,
+            FontSize = 12.5,
+            Margin = new Thickness(0, 0, 16, 0),
+        };
+        labelText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var valueText = new TextBlock
+        {
+            Text = value,
+            FontSize = 12.5,
+            TextAlignment = TextAlignment.Right,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        Grid.SetColumn(labelText, 0);
+        Grid.SetColumn(valueText, 1);
+        grid.Children.Add(labelText);
+        grid.Children.Add(valueText);
+        parent.Children.Add(grid);
+    }
+
+    private void State_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName)
+            || e.PropertyName == nameof(LauncherState.StatusKind)
+            || e.PropertyName == nameof(LauncherState.IsPreview))
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(UpdateSideStatus));
+            }
+            else
+            {
+                UpdateSideStatus();
+            }
+        }
+    }
+
+    private void UpdateSideStatus()
+    {
+        var key = _state.StatusKind switch
+        {
+            "connected" => "SystemFillColorSuccessBrush",
+            "preview" => "AccentFillColorDefaultBrush",
+            "checking" => "SystemFillColorCautionBrush",
+            _ => "SystemFillColorCriticalBrush",
+        };
+        SideStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, key);
+    }
+
+    private void UpdateThemeButton()
+    {
+        var isDark = ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark;
+        ThemeButton.Content = isDark ? "切换到浅色" : "切换到深色";
+        ThemeButton.Icon = new SymbolIcon(isDark ? SymbolRegular.WeatherSunny24 : SymbolRegular.WeatherMoon24);
+    }
+
+    private async void Env_Click(object sender, RoutedEventArgs e)
+    {
+        await ShowEnvironmentDialogAsync();
+    }
+
+    private async void Injector_Click(object sender, RoutedEventArgs e)
+    {
+        await _state.OpenUrlAsync("injector");
+    }
+
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        var isDark = ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark;
+        var next = isDark ? ApplicationTheme.Light : ApplicationTheme.Dark;
+        ApplicationThemeManager.Apply(next, WindowBackdropType.Mica, true);
+        _settings.Theme = next == ApplicationTheme.Dark ? "dark" : "light";
+        _settings.Save();
+        UpdateThemeButton();
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/MetalHudLauncher.csproj
+========================================================================================
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MetalHudLauncher</AssemblyName>
+    <RootNamespace>MetalHudLauncher</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>2.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+</Project>
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Models.cs
+========================================================================================
+
+using System.Text.Json.Serialization;
+
+namespace MetalHudLauncher;
+
+public sealed class DeviceInfo
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("model")] public string Model { get; set; } = "";
+    [JsonPropertyName("os")] public string Os { get; set; } = "";
+    [JsonPropertyName("build")] public string Build { get; set; } = "";
+    [JsonPropertyName("udid")] public string Udid { get; set; } = "";
+    [JsonPropertyName("connection")] public string Connection { get; set; } = "";
+}
+
+public sealed class AppInfo
+{
+    [JsonPropertyName("bid")] public string Bid { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("version")] public string Version { get; set; } = "";
+    [JsonPropertyName("game")] public bool Game { get; set; }
+    [JsonPropertyName("path")] public string Path { get; set; } = "";
+
+    [JsonIgnore]
+    public string Initial
+    {
+        get
+        {
+            var trimmed = (Name ?? "").Trim();
+            return trimmed.Length == 0 ? "?" : trimmed[..1].ToUpperInvariant();
+        }
+    }
+
+    [JsonIgnore]
+    public string KindLabel => Game ? "疑似游戏" : "应用";
+}
+
+public sealed class EnvItem
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("detail")] public string Detail { get; set; } = "";
+    [JsonPropertyName("ok")] public bool? Ok { get; set; }
+    [JsonPropertyName("fix")] public string? Fix { get; set; }
+}
+
+public sealed record EnvironmentCheckResult(List<EnvItem> Items, string? Error);
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Services/AppPaths.cs
+========================================================================================
+
+using System.IO;
+
+namespace MetalHudLauncher.Services;
+
+public static class AppPaths
+{
+    public static string ProjectRoot { get; } = FindProjectRoot();
+    public static string BridgeScript => Path.Combine(ProjectRoot, "hud_bridge.py");
+    public static string Python { get; } = FindPython();
+
+    private static string FindProjectRoot()
+    {
+        foreach (var start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
+        {
+            var dir = new DirectoryInfo(start);
+            while (dir is not null)
+            {
+                if (File.Exists(Path.Combine(dir.FullName, "hud_bridge.py")))
+                {
+                    return dir.FullName;
+                }
+                dir = dir.Parent;
+            }
+        }
+        throw new InvalidOperationException("找不到 hud_bridge.py，请从项目目录或仓库的 dist 目录运行。");
+    }
+
+    private static string FindPython()
+    {
+        var configured = Environment.GetEnvironmentVariable("HUD_PYTHON");
+        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured))
+        {
+            return configured;
+        }
+
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var part in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            try
+            {
+                var candidate = Path.Combine(part.Trim(), "python.exe");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch
+            {
+                // 忽略 PATH 中的非法片段。
+            }
+        }
+
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var candidates = new List<string>();
+        foreach (var version in new[] { "313", "312", "311", "310" })
+        {
+            candidates.Add(Path.Combine(programFiles, $"Python{version}", "python.exe"));
+            candidates.Add(Path.Combine(localAppData, "Programs", "Python", $"Python{version}", "python.exe"));
+        }
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+        return "python";
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Services/AppSettings.cs
+========================================================================================
+
+using System.IO;
+using System.Text.Json;
+
+namespace MetalHudLauncher.Services;
+
+public sealed class AppSettings
+{
+    public string Theme { get; set; } = "system";
+
+    private static IEnumerable<string> CandidatePaths()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (!string.IsNullOrEmpty(appData))
+            yield return System.IO.Path.Combine(appData, "MetalHudLauncher", "settings.json");
+        if (!string.IsNullOrEmpty(localAppData))
+            yield return System.IO.Path.Combine(localAppData, "MetalHudLauncher", "settings.json");
+        yield return System.IO.Path.Combine(AppContext.BaseDirectory, "settings.json");
+    }
+
+    public static AppSettings Load()
+    {
+        foreach (var path in CandidatePaths())
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
+                }
+            }
+            catch
+            {
+                // 尝试下一个候选位置。
+            }
+        }
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        foreach (var path in CandidatePaths())
+        {
+            try
+            {
+                var dir = System.IO.Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                File.WriteAllText(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                return;
+            }
+            catch
+            {
+                // 某些受限环境拒绝写入 AppData，回退到下一个位置。
+            }
+        }
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Services/LauncherState.cs
+========================================================================================
+
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows;
+using Wpf.Ui.Controls;
+
+namespace MetalHudLauncher.Services;
+
+public sealed class LauncherState : INotifyPropertyChanged
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private readonly bool _previewRequested;
+    private bool _isLoading;
+    private bool _isLaunching;
+    private DeviceInfo? _device;
+    private AppInfo? _selectedApp;
+    private string _search = "";
+    private bool _onlyGames;
+    private bool _injectHud = true;
+    private string _scale = "";
+    private bool _killFirst = true;
+    private string? _appsError;
+    private string _logText = "就绪。连接 iPad 后点击「刷新」。\n缺少组件？打开「运行环境」可逐项诊断并一键安装。";
+    private bool _noticeOpen;
+    private string _noticeTitle = "";
+    private string _noticeMessage = "";
+    private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action<string, string, bool>? ToastRequested;
+
+    public LauncherState(bool preview)
+    {
+        _previewRequested = preview;
+        UpdateDerived();
+        UpdateEmptyState();
+    }
+
+    public ObservableCollection<AppInfo> Apps { get; } = new();
+    public ObservableCollection<AppInfo> FilteredApps { get; } = new();
+
+    public bool IsPreview { get; private set; }
+    public bool IsLoading { get => _isLoading; private set { if (_isLoading == value) return; _isLoading = value; OnPropertyChanged(); } }
+    public bool IsLaunching { get => _isLaunching; private set { if (_isLaunching == value) return; _isLaunching = value; OnPropertyChanged(); } }
+    public bool CanLaunch => SelectedApp is not null && !IsLaunching;
+
+    public AppInfo? SelectedApp
+    {
+        get => _selectedApp;
+        set
+        {
+            if (ReferenceEquals(_selectedApp, value)) return;
+            _selectedApp = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanLaunch));
+        }
+    }
+
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            if (_search == value) return;
+            _search = value ?? "";
+            OnPropertyChanged();
+            ApplyFilter();
+        }
+    }
+
+    public bool OnlyGames
+    {
+        get => _onlyGames;
+        set
+        {
+            if (_onlyGames == value) return;
+            _onlyGames = value;
+            OnPropertyChanged();
+            ApplyFilter();
+        }
+    }
+
+    public bool InjectHud { get => _injectHud; set { if (_injectHud == value) return; _injectHud = value; OnPropertyChanged(); } }
+    public string Scale { get => _scale; set { if (_scale == value) return; _scale = value ?? ""; OnPropertyChanged(); } }
+    public bool KillFirst { get => _killFirst; set { if (_killFirst == value) return; _killFirst = value; OnPropertyChanged(); } }
+
+    public string LogText { get => _logText; private set { if (_logText == value) return; _logText = value; OnPropertyChanged(); } }
+
+    public bool NoticeOpen { get => _noticeOpen; set { if (_noticeOpen == value) return; _noticeOpen = value; OnPropertyChanged(); } }
+    public string NoticeTitle { get => _noticeTitle; private set { if (_noticeTitle == value) return; _noticeTitle = value; OnPropertyChanged(); } }
+    public string NoticeMessage { get => _noticeMessage; private set { if (_noticeMessage == value) return; _noticeMessage = value; OnPropertyChanged(); } }
+    public InfoBarSeverity NoticeSeverity { get => _noticeSeverity; private set { if (_noticeSeverity == value) return; _noticeSeverity = value; OnPropertyChanged(); } }
+
+    public string DeviceName { get; private set; } = "正在检测设备…";
+    public string DeviceDetail { get; private set; } = "";
+    public string StatusText { get; private set; } = "未连接";
+    public string StatusKind { get; private set; } = "offline";
+    public string TotalAppsText { get; private set; } = "—";
+    public string GameCountText { get; private set; } = "—";
+    public string ConnectionText { get; private set; } = "—";
+    public string CountText { get; private set; } = "";
+
+    public bool HasEmptyState { get; private set; }
+    public bool HasEmptyCta { get; private set; }
+    public string EmptyTitle { get; private set; } = "";
+    public string EmptyBody { get; private set; } = "";
+    public string EmptyCtaText { get; private set; } = "";
+    public string EmptyCtaKind { get; private set; } = "";
+    public SymbolRegular EmptySymbol { get; private set; } = SymbolRegular.Tablet24;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name ?? string.Empty));
+
+    private void NotifyAll() => OnPropertyChanged(string.Empty);
+
+    private void RaiseToast(string title, string message, bool success)
+        => ToastRequested?.Invoke(title, message, success);
+
+    private void UpdateDerived()
+    {
+        var dev = _device;
+        if (dev is not null)
+        {
+            DeviceName = string.IsNullOrWhiteSpace(dev.Name) ? "iPad" : dev.Name;
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(dev.Model)) parts.Add(dev.Model);
+            if (!string.IsNullOrWhiteSpace(dev.Os)) parts.Add("iPadOS " + dev.Os);
+            if (!string.IsNullOrWhiteSpace(dev.Connection)) parts.Add(dev.Connection);
+            DeviceDetail = string.Join(" · ", parts);
+        }
+        else if (IsPreview)
+        {
+            DeviceName = "iPad Pro";
+            DeviceDetail = "iPad14,3 · iPadOS 27.2 · USB";
+        }
+        else
+        {
+            DeviceName = IsLoading ? "正在检测设备…" : "未检测到设备";
+            DeviceDetail = IsLoading
+                ? "正在通过 USB 探测…"
+                : "请插好数据线、解锁 iPad，并在弹窗中点「信任此电脑」";
+        }
+
+        StatusKind = IsPreview ? "preview" : IsLoading ? "checking" : dev is not null ? "connected" : "offline";
+        StatusText = IsPreview ? "预览数据" : IsLoading ? "检测中" : dev is not null ? "已连接" : "未连接";
+        TotalAppsText = dev is not null ? Apps.Count.ToString() : "—";
+        GameCountText = dev is not null ? Apps.Count(a => a.Game).ToString() : "—";
+        ConnectionText = dev is not null ? (string.IsNullOrWhiteSpace(dev.Connection) ? "USB" : dev.Connection) : "—";
+    }
+
+    private void ApplyFilter()
+    {
+        var q = Search.Trim().ToLowerInvariant();
+        FilteredApps.Clear();
+        foreach (var app in Apps)
+        {
+            if (OnlyGames && !app.Game) continue;
+            if (q.Length > 0 && !($"{app.Name} {app.Bid}".ToLowerInvariant().Contains(q))) continue;
+            FilteredApps.Add(app);
+        }
+        if (_selectedApp is not null && !FilteredApps.Contains(_selectedApp))
+        {
+            _selectedApp = null;
+            OnPropertyChanged(nameof(SelectedApp));
+            OnPropertyChanged(nameof(CanLaunch));
+        }
+        CountText = Apps.Count > 0 ? $"显示 {FilteredApps.Count} / {Apps.Count}" : "";
+        UpdateEmptyState();
+        NotifyAll();
+    }
+
+    private void UpdateEmptyState()
+    {
+        HasEmptyCta = false;
+        EmptyCtaText = "";
+        EmptyCtaKind = "";
+        if (Apps.Count == 0)
+        {
+            HasEmptyState = true;
+            if (!string.IsNullOrWhiteSpace(_appsError))
+            {
+                EmptySymbol = SymbolRegular.ErrorCircle24;
+                EmptyTitle = "无法读取应用列表";
+                EmptyBody = _appsError;
+                EmptyCtaText = "打开运行环境";
+                EmptyCtaKind = "env";
+                HasEmptyCta = true;
+            }
+            else if (IsLoading)
+            {
+                EmptySymbol = SymbolRegular.ArrowClockwise24;
+                EmptyTitle = "正在检测设备…";
+                EmptyBody = "正在通过 USB 探测 iPad 并读取已安装应用。";
+            }
+            else if (_device is null)
+            {
+                EmptySymbol = SymbolRegular.Tablet24;
+                EmptyTitle = "未检测到 iPad";
+                EmptyBody = "请插好能传数据的数据线、解锁 iPad，并在弹窗中点「信任此电脑」，然后点击刷新。";
+                EmptyCtaText = "重新检测";
+                EmptyCtaKind = "refresh";
+                HasEmptyCta = true;
+            }
+            else
+            {
+                EmptySymbol = SymbolRegular.Tablet24;
+                EmptyTitle = "没有读取到应用";
+                EmptyBody = "设备已连接，但没有返回已安装应用。可以刷新重试，或打开运行环境检查。";
+                EmptyCtaText = "重新检测";
+                EmptyCtaKind = "refresh";
+                HasEmptyCta = true;
+            }
+        }
+        else if (FilteredApps.Count == 0)
+        {
+            HasEmptyState = true;
+            EmptySymbol = SymbolRegular.Search24;
+            EmptyTitle = "没有匹配的应用";
+            EmptyBody = "换个关键词，或取消「只看游戏」筛选。";
+            EmptyCtaText = "清除筛选";
+            EmptyCtaKind = "clear";
+            HasEmptyCta = true;
+        }
+        else
+        {
+            HasEmptyState = false;
+            EmptySymbol = SymbolRegular.Tablet24;
+            EmptyTitle = "";
+            EmptyBody = "";
+        }
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (IsLoading) return;
+        IsLoading = true;
+        NoticeOpen = false;
+        UpdateDerived();
+        UpdateEmptyState();
+        NotifyAll();
+
+        var args = new List<string> { "refresh" };
+        if (_previewRequested) args.Add("--preview");
+        BridgeRunResult res;
+        try
+        {
+            res = await PythonBridge.RunAsync(args, AppendLog);
+        }
+        catch (Exception ex)
+        {
+            res = new BridgeRunResult(false, null, ex.Message, -1);
+        }
+
+        if (!res.Ok || res.Result is null)
+        {
+            string? backendError = null;
+            if (res.Result is { } errorResult && errorResult.TryGetProperty("error", out var ep))
+            {
+                backendError = ep.GetString();
+            }
+            _device = null;
+            Apps.Clear();
+            _appsError = !string.IsNullOrWhiteSpace(backendError)
+                ? backendError
+                : !string.IsNullOrWhiteSpace(res.Stderr)
+                    ? res.Stderr.Trim()
+                    : "无法调用 Python 后端。请确认已安装 Python 并运行 pip install -r requirements.txt。";
+            AppendLog("[错误] " + _appsError);
+            IsLoading = false;
+            UpdateDerived();
+            ApplyFilter();
+            RaiseToast("刷新失败", "无法读取设备状态，请查看活动日志。", false);
+            return;
+        }
+
+        RefreshDto? dto;
+        try
+        {
+            dto = res.Result.Value.Deserialize<RefreshDto>(JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            dto = null;
+            AppendLog("[错误] 无法解析后端结果：" + ex.Message);
+        }
+        if (dto is null)
+        {
+            _device = null;
+            Apps.Clear();
+            _appsError = "后端返回了无法解析的数据，请查看活动日志。";
+            IsLoading = false;
+            UpdateDerived();
+            ApplyFilter();
+            RaiseToast("刷新失败", _appsError, false);
+            return;
+        }
+
+        IsPreview = dto.Preview;
+        _device = dto.Device;
+        _appsError = dto.AppsError;
+        if (!string.IsNullOrWhiteSpace(dto.Error))
+        {
+            AppendLog("[错误] " + dto.Error);
+        }
+        Apps.Clear();
+        foreach (var app in dto.Apps ?? new List<AppInfo>())
+        {
+            Apps.Add(app);
+        }
+        IsLoading = false;
+        UpdateDerived();
+        ApplyFilter();
+        if (IsPreview && Apps.Count > 0 && SelectedApp is null)
+        {
+            var pick = FilteredApps.FirstOrDefault(a => a.Bid == "com.mojang.minecraftpe")
+                       ?? FilteredApps.FirstOrDefault();
+            if (pick is not null)
+            {
+                SelectedApp = pick;
+            }
+        }
+        NotifyAll();
+    }
+
+    public void ClearFilters()
+    {
+        _search = "";
+        _onlyGames = false;
+        OnPropertyChanged(nameof(Search));
+        OnPropertyChanged(nameof(OnlyGames));
+        ApplyFilter();
+    }
+
+    public void AppendLog(string line)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
+            return;
+        }
+        LogText = LogText + (line ?? "") + "\n";
+    }
+
+    public void ClearLog()
+    {
+        LogText = "日志已清空。\n";
+    }
+
+    public async Task LaunchAsync(AppInfo app)
+    {
+        if (IsLaunching || app is null) return;
+        IsLaunching = true;
+        NoticeOpen = false;
+        OnPropertyChanged(nameof(IsLaunching));
+        OnPropertyChanged(nameof(CanLaunch));
+
+        var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["bundle_id"] = app.Bid,
+            ["inject"] = InjectHud,
+            ["scale"] = string.IsNullOrWhiteSpace(Scale) ? null : Scale.Trim(),
+            ["kill_first"] = KillFirst,
+        });
+        BridgeRunResult res;
+        try
+        {
+            res = await PythonBridge.RunAsync(new[] { "launch", payload }, AppendLog);
+        }
+        catch (Exception ex)
+        {
+            res = new BridgeRunResult(false, null, ex.Message, -1);
+        }
+
+        var ok = false;
+        var message = "";
+        if (res.Ok && res.Result is { } r)
+        {
+            try
+            {
+                var dto = r.Deserialize<LaunchDto>(JsonOptions);
+                ok = dto?.Ok ?? false;
+                message = dto?.Message ?? "";
+            }
+            catch
+            {
+                ok = false;
+            }
+        }
+        if (!ok && string.IsNullOrWhiteSpace(message))
+        {
+            message = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "启动失败，请查看活动日志。";
+        }
+        if (!string.IsNullOrWhiteSpace(res.Stderr) && res.Ok)
+        {
+            AppendLog("[错误] " + res.Stderr.Trim());
+        }
+
+        IsLaunching = false;
+        NoticeTitle = ok ? $"已启动 {app.Name}" : "启动失败";
+        NoticeMessage = ok
+            ? (InjectHud ? "现在看 iPad 屏幕右上角，应出现 FPS 面板。" : "本次未注入 HUD，作为对照组启动。")
+            : message.Replace("\n", " ");
+        NoticeSeverity = ok ? InfoBarSeverity.Success : InfoBarSeverity.Error;
+        NoticeOpen = true;
+        OnPropertyChanged(nameof(IsLaunching));
+        OnPropertyChanged(nameof(CanLaunch));
+        RaiseToast(NoticeTitle, NoticeMessage, ok);
+    }
+
+    public async Task<EnvironmentCheckResult> CheckEnvironmentAsync(Action<string>? onLog = null)
+    {
+        var log = onLog ?? AppendLog;
+        BridgeRunResult res;
+        try
+        {
+            res = await PythonBridge.RunAsync(new[] { "check" }, log);
+        }
+        catch (Exception ex)
+        {
+            return new EnvironmentCheckResult(new List<EnvItem>(), ex.Message);
+        }
+        if (!res.Ok || res.Result is null)
+        {
+            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "检查失败";
+            return new EnvironmentCheckResult(new List<EnvItem>(), err);
+        }
+        CheckDto? dto;
+        try
+        {
+            dto = res.Result.Value.Deserialize<CheckDto>(JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            return new EnvironmentCheckResult(new List<EnvItem>(), ex.Message);
+        }
+        if (dto is null || !dto.Ok)
+        {
+            return new EnvironmentCheckResult(new List<EnvItem>(), dto?.Error ?? "检查失败");
+        }
+        return new EnvironmentCheckResult(dto.Items ?? new List<EnvItem>(), null);
+    }
+
+    public async Task<bool> InstallAsync(string spec, Action<string>? onLog = null)
+    {
+        var log = onLog ?? AppendLog;
+        var args = spec == "all"
+            ? new[] { "installall" }
+            : new[] { "installfix", spec };
+        BridgeRunResult res;
+        try
+        {
+            res = await PythonBridge.RunAsync(args, log);
+        }
+        catch (Exception ex)
+        {
+            log("[错误] " + ex.Message);
+            return false;
+        }
+        if (!res.Ok || res.Result is null)
+        {
+            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "安装任务失败";
+            log("[错误] " + err);
+            return false;
+        }
+        try
+        {
+            var dto = res.Result.Value.Deserialize<InstallDto>(JsonOptions);
+            if (dto is null || !dto.Ok)
+            {
+                log("[错误] " + (dto?.Error ?? "安装任务失败"));
+                return false;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log("[错误] 无法解析安装结果：" + ex.Message);
+            return false;
+        }
+    }
+
+    public async Task OpenUrlAsync(string kind)
+    {
+        try
+        {
+            var res = await PythonBridge.RunAsync(new[] { "openurl", kind }, null);
+            var ok = res.Ok && res.Result is { } r
+                     && (!r.TryGetProperty("ok", out var okProp) || okProp.ValueKind == JsonValueKind.True);
+            if (!ok)
+            {
+                RaiseToast("无法打开链接", "请检查默认浏览器与网络后重试。", false);
+            }
+        }
+        catch (Exception ex)
+        {
+            RaiseToast("无法打开链接", ex.Message, false);
+        }
+    }
+
+    private sealed class RefreshDto
+    {
+        [JsonPropertyName("ok")] public bool Ok { get; set; }
+        [JsonPropertyName("preview")] public bool Preview { get; set; }
+        [JsonPropertyName("device")] public DeviceInfo? Device { get; set; }
+        [JsonPropertyName("apps")] public List<AppInfo>? Apps { get; set; }
+        [JsonPropertyName("apps_error")] public string? AppsError { get; set; }
+        [JsonPropertyName("error")] public string? Error { get; set; }
+    }
+
+    private sealed class LaunchDto
+    {
+        [JsonPropertyName("ok")] public bool Ok { get; set; }
+        [JsonPropertyName("message")] public string? Message { get; set; }
+        [JsonPropertyName("inject")] public bool Inject { get; set; }
+    }
+
+    private sealed class CheckDto
+    {
+        [JsonPropertyName("ok")] public bool Ok { get; set; }
+        [JsonPropertyName("items")] public List<EnvItem>? Items { get; set; }
+        [JsonPropertyName("error")] public string? Error { get; set; }
+    }
+
+    private sealed class InstallDto
+    {
+        [JsonPropertyName("ok")] public bool Ok { get; set; }
+        [JsonPropertyName("installed")] public List<string>? Installed { get; set; }
+        [JsonPropertyName("failed")] public List<string>? Failed { get; set; }
+        [JsonPropertyName("error")] public string? Error { get; set; }
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/Services/PythonBridge.cs
+========================================================================================
+
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+
+namespace MetalHudLauncher.Services;
+
+public sealed record BridgeRunResult(bool Ok, JsonElement? Result, string Stderr, int ExitCode);
+
+public static class PythonBridge
+{
+    public static async Task<BridgeRunResult> RunAsync(
+        IEnumerable<string> args,
+        Action<string>? onLog = null,
+        CancellationToken ct = default)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = AppPaths.Python,
+            WorkingDirectory = AppPaths.ProjectRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        psi.ArgumentList.Add(AppPaths.BridgeScript);
+        foreach (var arg in args)
+        {
+            psi.ArgumentList.Add(arg);
+        }
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        psi.Environment["PYTHONUNBUFFERED"] = "1";
+
+        using var process = new Process { StartInfo = psi };
+        try
+        {
+            if (!process.Start())
+            {
+                return new BridgeRunResult(false, null, "无法启动 Python 进程。", -1);
+            }
+        }
+        catch (Exception ex)
+        {
+            return new BridgeRunResult(false, null, $"无法启动 Python（{AppPaths.Python}）：{ex.Message}", -1);
+        }
+
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+        JsonElement? result = null;
+        var extraErrors = new StringBuilder();
+        try
+        {
+            while (true)
+            {
+                var line = await process.StandardOutput.ReadLineAsync(ct);
+                if (line is null)
+                {
+                    break;
+                }
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+                try
+                {
+                    using var doc = JsonDocument.Parse(line);
+                    var root = doc.RootElement.Clone();
+                    var type = root.TryGetProperty("type", out var typeProp) ? typeProp.GetString() : null;
+                    if (type == "log")
+                    {
+                        var text = root.TryGetProperty("text", out var textProp) ? textProp.GetString() : "";
+                        onLog?.Invoke(text ?? "");
+                    }
+                    else if (type == "result")
+                    {
+                        result = root;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    extraErrors.AppendLine($"[bridge] 无法解析 Python 输出：{ex.Message}");
+                }
+            }
+            await process.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(true); } catch { }
+            throw;
+        }
+
+        var stderr = await stderrTask;
+        if (extraErrors.Length > 0)
+        {
+            stderr = stderr + Environment.NewLine + extraErrors;
+        }
+
+        var ok = process.ExitCode == 0 && result is not null;
+        if (ok && result is { } r && r.TryGetProperty("ok", out var okProp) && okProp.ValueKind == JsonValueKind.False)
+        {
+            ok = false;
+        }
+        return new BridgeRunResult(ok, result, stderr ?? "", process.ExitCode);
+    }
+}
+
+
+========================================================================================
+FILE: wpf/MetalHudLauncher/app.manifest
+========================================================================================
+
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="MetalHudLauncher.app"/>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
+</assembly>
