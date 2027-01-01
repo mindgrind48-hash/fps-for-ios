@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:MetalHudLauncher.Controls"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="设备"
+    Title="Device"
     Background="Transparent"
     FontFamily="Segoe UI Variable Text, Segoe UI"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}">
@@ -23,7 +23,7 @@
                         FontFamily="Segoe UI Variable Display, Segoe UI"
                         FontSize="26"
                         FontWeight="SemiBold"
-                        Text="设备" />
+                        Text="Device" />
                     <TextBlock
                         Margin="0,3,0,0"
                         FontSize="12.5"
@@ -269,7 +269,7 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="Refresh并选中应用" />
+                                        Text="Refresh and Select an App" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
