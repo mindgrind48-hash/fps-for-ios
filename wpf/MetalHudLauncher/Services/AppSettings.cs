@@ -31,7 +31,7 @@ public sealed class AppSettings
             }
             catch
             {
-                // 尝试下一个候选位置。
+                // Try the next candidate location.
             }
         }
         return new AppSettings();
@@ -53,7 +53,7 @@ public sealed class AppSettings
             }
             catch
             {
-                // 某些受限环境拒绝写入 AppData，回退到下一个位置。
+                // Some restricted environments block writes to AppData; fall back to the next location.
             }
         }
     }
