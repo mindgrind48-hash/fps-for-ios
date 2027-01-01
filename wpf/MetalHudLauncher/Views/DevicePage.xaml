@@ -28,7 +28,7 @@
                         Margin="0,3,0,0"
                         FontSize="12.5"
                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                        Text="查看当前连接、应用统计与快速开始步骤。" />
+                        Text="View your current connection, app statistics, and quick-start steps." />
                 </StackPanel>
                 <StackPanel
                     HorizontalAlignment="Right"
@@ -43,7 +43,7 @@
                     <ui:Button
                         Appearance="Secondary"
                         Click="Refresh_Click"
-                        Content="刷新"
+                        Content="Refresh"
                         Icon="{ui:SymbolIcon ArrowClockwise24}"
                         IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolToVis}}" />
                 </StackPanel>
@@ -84,7 +84,7 @@
                                 FontSize="11"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                Text="当前设备" />
+                                Text="Connected Device" />
                             <TextBlock
                                 Margin="0,2,0,0"
                                 FontFamily="Segoe UI Variable Display, Segoe UI"
@@ -112,7 +112,7 @@
                                 HorizontalAlignment="Right"
                                 Appearance="Secondary"
                                 Click="GoLaunch_Click"
-                                Content="前往启动"
+                                Content="Go to Launch"
                                 Icon="{ui:SymbolIcon Rocket24}" />
                         </StackPanel>
                     </Grid>
@@ -138,7 +138,7 @@
                                     Margin="0,1,0,0"
                                     FontSize="12"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                    Text="应用总数" />
+                                    Text="Total Apps" />
                             </StackPanel>
                         </ui:Card>
                         <ui:Card
@@ -157,7 +157,7 @@
                                     Margin="0,1,0,0"
                                     FontSize="12"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                    Text="疑似游戏" />
+                                    Text="Potential Games" />
                             </StackPanel>
                         </ui:Card>
                         <ui:Card
@@ -175,7 +175,7 @@
                                     Margin="0,1,0,0"
                                     FontSize="12"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                    Text="连接方式" />
+                                    Text="Connection" />
                             </StackPanel>
                         </ui:Card>
                     </Grid>
@@ -197,12 +197,12 @@
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
-                            Text="快速开始" />
+                            Text="Quick Start" />
                         <TextBlock
                             Margin="0,2,0,10"
                             FontSize="12.5"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="三步让 iPad 右上角出现实时 FPS 面板。" />
+                            Text="Get the live FPS HUD on your iPad in three steps." />
                         <Border
                             Padding="0,10"
                             BorderBrush="{DynamicResource CardBorderBrush}"
@@ -231,12 +231,12 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="连接并信任 iPad" />
+                                        Text="Connect and Trust Your iPad" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                        Text="插好数据线，解锁屏幕，并在弹窗中点「信任此电脑」。"
+                                        Text="Connect the USB cable, unlock your iPad, and tap “Trust This Computer” when prompted."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -269,12 +269,12 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="刷新并选中应用" />
+                                        Text="Refresh并选中应用" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                        Text="在「启动」页搜索应用名称或 Bundle ID，选中要测量的一行。"
+                                        Text="On the Launch page, search by app name or bundle ID, then select the app you want to measure."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -307,12 +307,12 @@
                                     <TextBlock
                                         FontSize="13.5"
                                         FontWeight="SemiBold"
-                                        Text="启动并查看 HUD" />
+                                        Text="Launch and View the HUD" />
                                     <TextBlock
                                         Margin="0,2,0,0"
                                         FontSize="12.5"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                        Text="按需调整注入与缩放，点击「启动并显示 Metal HUD」。"
+                                        Text="Adjust HUD injection and scale as needed, then click “Launch with Metal HUD”."
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
@@ -342,13 +342,13 @@
                                 <TextBlock
                                     FontSize="13"
                                     FontWeight="SemiBold"
-                                    Text="HUD 何时出现？" />
+                                    Text="When Does the HUD Appear?" />
                                 <TextBlock
                                     Margin="0,3,0,0"
                                     FontSize="12.5"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                     LineHeight="19"
-                                    Text="仅在通过本工具启动应用时生效。在 iPad 主屏幕点图标启动，不会带上 HUD。"
+                                    Text="The HUD appears only when you launch an app through this tool. Launching from the iPad Home Screen will not enable it."
                                     TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
@@ -361,7 +361,7 @@
                             <TextBlock
                                 FontSize="16"
                                 FontWeight="SemiBold"
-                                Text="小提示" />
+                                Text="Tips" />
                             <Grid Margin="0,9,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -378,7 +378,7 @@
                                     FontSize="12.5"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                     LineHeight="19"
-                                    Text="搜索同时匹配应用名称与 Bundle ID，输入即过滤。"
+                                    Text="Search matches both app names and bundle IDs. Results filter as you type."
                                     TextWrapping="Wrap" />
                             </Grid>
                             <Grid Margin="0,9,0,0">
@@ -397,7 +397,7 @@
                                     FontSize="12.5"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                     LineHeight="19"
-                                    Text="「只看游戏」按发行商前缀与游戏名启发式判断，判断不准时取消勾选即可。"
+                                    Text="“Games only” uses publisher prefixes and app names as hints. Clear the filter if an app is classified incorrectly."
                                     TextWrapping="Wrap" />
                             </Grid>
                             <Grid Margin="0,9,0,0">
@@ -416,7 +416,7 @@
                                     FontSize="12.5"
                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                     LineHeight="19"
-                                    Text="取消「注入 Metal HUD」可作为对照组：同样方式启动，但不显示 HUD。"
+                                    Text="Turn off “Enable Metal HUD” for a comparison launch using the same method without displaying the HUD."
                                     TextWrapping="Wrap" />
                             </Grid>
                         </StackPanel>
