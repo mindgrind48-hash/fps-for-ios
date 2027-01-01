@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:views="clr-namespace:MetalHudLauncher.Views"
-    Title="iPad Metal HUD 启动器"
+    Title="iPad Metal HUD Launcher"
     Width="1180"
     Height="700"
     MinWidth="1000"
@@ -24,7 +24,7 @@
         <ui:TitleBar
             x:Name="AppTitleBar"
             Grid.Row="0"
-            Title="iPad Metal HUD 启动器" />
+            Title="iPad Metal HUD Launcher" />
 
         <ui:NavigationView
             x:Name="RootNavigation"
@@ -84,7 +84,7 @@
                         <TextBlock
                             FontSize="11.5"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="iPad 性能启动器" />
+                            Text="iPad Performance Launcher" />
                     </StackPanel>
                 </StackPanel>
             </ui:NavigationView.PaneHeader>
@@ -92,19 +92,19 @@
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem
                     x:Name="NavLaunch"
-                    Content="启动"
+                    Content="Launch"
                     Icon="{ui:SymbolIcon Rocket24}"
                     NavigationCacheMode="Required"
                     TargetPageTag="launch"
                     TargetPageType="{x:Type views:LaunchPage}" />
                 <ui:NavigationViewItem
-                    Content="设备"
+                    Content="Device"
                     Icon="{ui:SymbolIcon Tablet24}"
                     NavigationCacheMode="Required"
                     TargetPageTag="device"
                     TargetPageType="{x:Type views:DevicePage}" />
                 <ui:NavigationViewItem
-                    Content="指南"
+                    Content="Guide"
                     Icon="{ui:SymbolIcon BookOpen24}"
                     NavigationCacheMode="Required"
                     TargetPageTag="guide"
@@ -121,7 +121,7 @@
                         Appearance="Transparent"
                         BorderThickness="0"
                         Click="Env_Click"
-                        Content="运行环境"
+                        Content="Environment"
                         Icon="{ui:SymbolIcon Settings24}" />
                     <ui:Button
                         x:Name="InjectorButton"
@@ -131,7 +131,7 @@
                         Appearance="Transparent"
                         BorderThickness="0"
                         Click="Injector_Click"
-                        Content="设备端版本"
+                        Content="Device端版本"
                         Icon="{ui:SymbolIcon Open24}" />
                     <ui:Button
                         x:Name="ThemeButton"
@@ -141,7 +141,7 @@
                         Appearance="Transparent"
                         BorderThickness="0"
                         Click="Theme_Click"
-                        Content="切换到深色"
+                        Content="Switch to Dark Mode"
                         Icon="{ui:SymbolIcon WeatherMoon24}" />
                     <Border
                         Margin="2,8,2,6"
