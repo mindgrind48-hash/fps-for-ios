@@ -44,8 +44,8 @@ def result(**kwargs):
 def cmd_refresh(args):
     if "--preview" in args:
         n_game = sum(1 for a in DEMO_APPS if a.get("game"))
-        log("界面预览：已载入 %d 个示例应用（%d 个疑似游戏）。" % (len(DEMO_APPS), n_game))
-        log("示例数据仅用于界面展示，不代表真实设备。")
+        log("Preview: loaded %d sample apps (%d potential games)." % (len(DEMO_APPS), n_game))
+        log("Sample data is for display only and does not represent a real device.")
         result(
             ok=True, preview=True, device=dict(DEMO_DEVICE),
             apps=[dict(a) for a in DEMO_APPS], apps_error=None, error=None,
@@ -63,14 +63,14 @@ def cmd_refresh(args):
     try:
         dev = core.probe_device()
     except core.HudError as exc:
-        say("[错误] %s" % exc)
+        say("[Error] %s" % exc)
     except Exception as exc:
-        error = "检测设备失败：%r" % (exc,)
-        say("[错误] %s" % error)
+        error = "Device detection failed: %r" % (exc,)
+        say("[Error] %s" % error)
 
     if dev is None:
         if not state["logged"]:
-            say("未检测到设备：请连接 iPad、解锁并信任此电脑。")
+            say("No device detected. Connect your iPad, unlock it, and trust this computer.")
         result(ok=True, preview=False, device=None, apps=[],
                apps_error=None, error=error)
         return 0
@@ -81,17 +81,17 @@ def cmd_refresh(args):
         apps = core.fetch_apps()
         if apps:
             n_game = sum(1 for a in apps if a.get("game"))
-            say("已读取 %d 个应用（其中 %d 个疑似游戏）。双击一行即可启动。"
+            say("Loaded %d apps (%d potential games). Double-click a row to launch an app."
                 % (len(apps), n_game))
         else:
-            say("已连接设备，但没有读取到已安装的应用。")
+            say("Device connected, but no installed apps were returned.")
     except core.HudError as exc:
         apps_error = str(exc)
-        say("[错误] %s" % apps_error)
-        say("    如果提示缺少组件，打开「运行环境」检查处理。")
+        say("[Error] %s" % apps_error)
+        say("    If components are missing, open “Environment” to check and fix your setup.")
     except Exception as exc:
-        apps_error = "读取应用列表失败：%r" % (exc,)
-        say("[错误] %s" % apps_error)
+        apps_error = "Could not read the app list: %r" % (exc,)
+        say("[Error] %s" % apps_error)
 
     result(ok=True, preview=False, device=dev, apps=apps,
            apps_error=apps_error, error=error)
@@ -105,7 +105,7 @@ def cmd_launch(args):
     scale = payload.get("scale") or None
     kill_first = bool(payload.get("kill_first", True))
     log("─" * 40)
-    log("启动 %s" % bundle_id)
+    log("Launching %s" % bundle_id)
     try:
         ok, msg = core.launch(
             bundle_id, inject=inject, scale=scale, kill_first=kill_first,
@@ -114,13 +114,13 @@ def cmd_launch(args):
         ok, msg = False, str(exc)
     except Exception as exc:
         log(traceback.format_exc())
-        ok, msg = False, "未预期的错误：%r" % (exc,)
+        ok, msg = False, "Unexpected error: %r" % (exc,)
     if ok:
-        log("[成功] %s" % msg)
+        log("[Success] %s" % msg)
         if inject:
-            log("    现在看 iPad 屏幕右上角，应出现 FPS 面板。")
+            log("    Check the upper-right corner of your iPad screen for the FPS HUD.")
     else:
-        log("[失败] %s" % str(msg).replace("\n", " "))
+        log("[Failed] %s" % str(msg).replace("\n", " "))
     result(ok=bool(ok), message=str(msg), inject=inject)
     return 0
 
@@ -129,7 +129,7 @@ def cmd_check(_args):
     try:
         items = core.check_environment()
     except Exception as exc:
-        log("[错误] 检查失败：%r" % (exc,))
+        log("[Error] Environment check failed: %r" % (exc,))
         result(ok=False, items=[], error=repr(exc))
         return 0
     for it in items:
@@ -148,26 +148,26 @@ def _run_tasks(tasks):
             ok, msg = fn()
         except Exception as exc:
             log(traceback.format_exc())
-            ok, msg = False, "未预期的错误：%r" % (exc,)
+            ok, msg = False, "Unexpected error: %r" % (exc,)
         results.append((name, bool(ok)))
         for line in str(msg).splitlines():
             log("    " + line)
-        log("<<< %s：%s" % (name, "成功" if ok else "失败"))
+        log("<<< %s: %s" % (name, "Success" if ok else "Failed"))
     bad = [n for n, ok in results if not ok]
     log("")
     if bad:
-        log("有 %d 项没成功：%s" % (len(bad), "、".join(bad)))
+        log("有 %d 项没Success：%s" % (len(bad), ", ".join(bad)))
     else:
-        log("全部安装完成，重新检查一遍…")
+        log("All installation tasks completed. Checking the environment again…")
     return results
 
 
 def cmd_installall(_args):
-    log("先检查一遍，只装缺的部分…")
+    log("Checking first. Only missing components will be installed…")
     try:
         items = core.check_environment()
     except Exception as exc:
-        log("[错误] 检查失败：%r" % (exc,))
+        log("[Error] Environment check failed: %r" % (exc,))
         result(ok=False, error=repr(exc), installed=[], failed=[])
         return 0
     need = {it["key"]: it for it in items if it.get("ok") is not True}
@@ -175,22 +175,22 @@ def cmd_installall(_args):
     if "pip" in need:
         tasks.append(("pip", lambda: (
             False,
-            "pip 缺失。请重装 Python 并勾选 pip，或运行：\n"
+            "pip is missing. Reinstall Python and select pip, or run:\n"
             "  %s -m ensurepip --upgrade" % core.PY)))
     if core.REQUIRED_PACKAGE in need:
         tasks.append((
-            "%s（pip 安装）" % core.REQUIRED_PACKAGE,
+            "%s (install with pip)" % core.REQUIRED_PACKAGE,
             lambda: core.pip_install(core.REQUIRED_PACKAGE, log=log)))
     if "apple_driver" in need:
         tasks.append((
-            "Apple 移动设备支持（winget 安装）",
+            "Apple Mobile Device Support (install with winget)",
             lambda: core.install_apple_support(log=log)))
     if not tasks:
-        log("没有缺失项，无需安装。")
-        log("如果 iPad 仍连不上，检查数据线、解锁屏幕、点“信任此电脑”。")
+        log("No missing components. Nothing to install.")
+        log("如果 iPad 仍连不上，检查数据线, 解锁屏幕, 点“信任此电脑”。")
         result(ok=True, installed=[], failed=[])
         return 0
-    log("需要安装 %d 项。" % len(tasks))
+    log("%d component(s) need to be installed." % len(tasks))
     results = _run_tasks(tasks)
     result(ok=True,
            installed=[n for n, ok in results if ok],
@@ -201,17 +201,17 @@ def cmd_installall(_args):
 def cmd_installfix(args):
     spec = args[0] if args else ""
     if spec == "pip":
-        log("pip 通常随 Python 一起安装。")
-        log("如果它真的缺失，请重装 Python 并勾选 pip，或者运行：")
+        log("pip is normally installed with Python.")
+        log("If it is missing, reinstall Python and select pip, or run:")
         log("  %s -m ensurepip --upgrade" % core.PY)
         results = []
     elif spec == "apple":
         results = _run_tasks([(
-            "Apple 移动设备支持（winget 安装）",
+            "Apple Mobile Device Support (install with winget)",
             lambda: core.install_apple_support(log=log))])
     else:
         results = _run_tasks([(
-            "%s（pip 安装）" % spec,
+            "%s (install with pip)" % spec,
             lambda: core.pip_install(spec, log=log))])
     result(ok=True,
            installed=[n for n, ok in results if ok],
