@@ -7,7 +7,7 @@ public partial class StatusBadge : UserControl
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
         nameof(Text), typeof(string), typeof(StatusBadge),
-        new PropertyMetadata("未连接", OnVisualChanged));
+        new PropertyMetadata("Not Connected", OnVisualChanged));
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(
         nameof(Kind), typeof(string), typeof(StatusBadge),
