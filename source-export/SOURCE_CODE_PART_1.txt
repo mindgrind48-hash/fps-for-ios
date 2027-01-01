@@ -1,4 +1,4 @@
-FPS-FOR-IOS — COMPLETE SOURCE EXPORT / PART 1 OF 3Branch: mainExport contents: documentation, Python backend, requirements, Windows first-run helper and GitHub Actions workflow.Each section below is the complete text of the named repository file.
+FPS-FOR-IOS — COMPLETE SOURCE EXPORT / PART 1 OF 3Branch: mainUpdated after the Windows CI usbmux repair-path fix.Export contents: documentation, Python backend, requirements, Windows first-run helper and GitHub Actions workflow.Each section below is the complete text of the named repository file.
 ========================================================================================
 
 
@@ -1505,7 +1505,8 @@ def check_environment():
         'label': 'usbmux 通信',
         'ok': uok,
         'detail': udetail,
-        'fix': None,
+        # If usbmux is unavailable on Windows, offer the Apple driver installer.
+        'fix': 'apple',
     })
 
     lok, ldetail = apple_support_state()
