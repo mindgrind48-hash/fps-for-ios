@@ -66,7 +66,7 @@ public partial class LaunchPage : Page
         }
         catch
         {
-            // 布局尚未完成时忽略。
+            // Ignore until the layout is ready.
         }
     }
 
@@ -105,7 +105,7 @@ public partial class LaunchPage : Page
         }
         catch
         {
-            // 页面尚未完成模板应用时忽略。
+            // Ignore until the page template has been applied.
         }
         finally
         {
@@ -127,7 +127,7 @@ public partial class LaunchPage : Page
         }
         catch
         {
-            // 页面尚未完成加载时忽略。
+            // Ignore until the page has loaded.
         }
     }
 
@@ -162,7 +162,7 @@ public partial class LaunchPage : Page
         if (app is null) return;
         if (State.IsPreview)
         {
-            Host?.ShowToast("预览模式", "当前显示的是示例数据，不会真正启动应用。", false);
+            Host?.ShowToast("Preview Mode", "You are viewing sample data. No app will actually be launched.", false);
             return;
         }
         if (Host is not null)
