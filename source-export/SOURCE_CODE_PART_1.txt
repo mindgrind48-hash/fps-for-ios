@@ -1,0 +1,1749 @@
+FPS-FOR-IOS — COMPLETE SOURCE EXPORT / PART 1 OF 3Branch: mainExport contents: documentation, Python backend, requirements, Windows first-run helper and GitHub Actions workflow.Each section below is the complete text of the named repository file.
+========================================================================================
+
+
+========================================================================================
+FILE: .gitattributes
+========================================================================================
+
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+
+
+========================================================================================
+FILE: .gitignore
+========================================================================================
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 运行时产物（本地日志，不进仓库）
+启动日志.txt
+*.log
+settings.json
+
+# .NET / WPF 构建产物
+wpf/**/bin/
+wpf/**/obj/
+dist/
+
+# 截图存证（本地产物不进仓库，但 README 用的文档图要留）
+*.png
+*.jpg
+*.webp
+!screenshots/
+!screenshots/*.png
+!screenshots/*.jpg
+!screenshots/*.webp
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+
+========================================================================================
+FILE: LICENSE
+========================================================================================
+
+MIT License
+
+Copyright (c) 2026 wurezhwe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+========================================================================================
+FILE: README.md
+========================================================================================
+
+# iOS Metal HUD Launcher (Windows)
+
+A Windows desktop launcher for starting installed iPhone/iPad apps with Apple's Metal Performance HUD enabled.
+
+This repository imports and adapts the MIT-licensed Windows launcher from:
+https://github.com/wurezhwe/iOS-MetalHUD-Launcher
+
+The upstream source's MIT licence and copyright notice are preserved in [LICENSE](LICENSE). The WPF interface uses the MIT-licensed [WPF UI](https://github.com/lepoco/wpfui) package. The Python backend uses the separately installed `pymobiledevice3` package (see [requirements.txt](requirements.txt)).
+
+## What it does
+
+- Detects a USB-connected iPhone or iPad and reads installed user apps.
+- Shows app names and bundle identifiers in a Windows WPF desktop interface.
+- Launches a selected app through Apple's developer services with `MTL_HUD_ENABLED=1`.
+- Provides device checks, logs, a demo/preview mode, and optional HUD settings.
+
+It does **not** modify the app's IPA or game files. The HUD is enabled for that launch process only; launch the app from this desktop tool each time you want the HUD.
+
+## Windows requirements
+
+- Windows 10/11 x64.
+- A data-capable USB cable, with the iPhone/iPad unlocked and trusted by Windows.
+- Apple Devices or iTunes installed for Apple's USB device support.
+- Python 3.10 or newer available as `python.exe`.
+- The iPhone/iPad Developer Mode enabled and developer services available.
+- Internet access for the first-time Python dependency install.
+
+## Run it
+
+1. Install Apple Devices from Microsoft Store or install iTunes.
+2. Install Python from https://www.python.org/downloads/windows/ and enable **Add Python to PATH**.
+3. Connect the iPhone/iPad by USB, unlock it, and tap **Trust This Computer** if prompted.
+4. Run [START_HERE.bat](START_HERE.bat). It installs the Python dependency from `requirements.txt` if needed, then opens the desktop launcher.
+5. In the app, select **Refresh**, choose the target app/game, then use **Launch with Metal HUD**.
+
+For the first launch, Windows may need permission to install Python packages. The launcher also includes an environment-check screen.
+
+## Build the Windows app
+
+The GitHub Actions workflow named **Windows EXE Build** checks Python source syntax, compiles the WPF application for Windows x64 as a self-contained .NET 8 app, packages the Python backend alongside it, and uploads a ZIP artifact. The build does not need an attached iPhone.
+
+To build locally, install the .NET 8 SDK and run:
+
+```powershell
+dotnet publish .\wpf\MetalHudLauncher\MetalHudLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish
+Copy-Item hud_bridge.py,hud_core.py,demo_data.py,requirements.txt,START_HERE.bat,LICENSE,README.md .\publish
+```
+
+The published EXE is self-contained for .NET, but the Python backend still requires Python and `pymobiledevice3`. Install the Python dependency before launching.
+
+To run the deeper Python self-test locally after installing dependencies, run:
+
+```powershell
+python -m pip install -r requirements.txt
+python selftest.py
+```
+
+## Important compatibility notes
+
+- Apple's Metal HUD only appears in apps that render with Metal.
+- The HUD is enabled by a per-process launch environment variable. Opening the game normally from its home-screen icon will not inherit it.
+- Some games use anti-cheat or anti-debugging protections and may refuse developer-service launches. This tool cannot bypass those protections.
+- The upstream author reported a test on an iPad Pro M2 running iPadOS 27.2. This repository has **not** verified the specific combination of iPhone 17 Pro Max, iOS 27.3, or BGMI. Those combinations must be tested on the actual device.
+- A successful Windows build proves that the desktop app compiles; it does not prove that every game will accept the launch or display the HUD.
+
+## Source and licence
+
+The imported application source is provided under the MIT licence, Copyright (c) 2026 wurezhwe. See [LICENSE](LICENSE) for the complete notice and terms.
+
+
+========================================================================================
+FILE: requirements.txt
+========================================================================================
+
+pymobiledevice3>=11.0
+
+
+========================================================================================
+FILE: selftest.py
+========================================================================================
+
+#!/usr/bin/env python3
+"""selftest.py — 自检
+
+验证 hud_core 的逻辑、依赖检查、无设备时的错误处理，
+以及 GUI 能不能正常构建。不需要连 iPad，也不会真的安装东西。
+
+    python selftest.py
+"""
+
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+FAIL = 0
+
+
+def check(label, got, want):
+    global FAIL
+    ok = got == want
+    if not ok:
+        FAIL += 1
+    print('  [%s] %-46s -> %s' % ('ok ' if ok else 'BAD', label, got))
+    return ok
+
+
+def section(n, title):
+    print('')
+    print('=' * 68)
+    print('%s. %s' % (n, title))
+    print('=' * 68)
+
+
+# ================================================================
+section(1, '游戏分类（用实测抓到的真实 bundle id 校验）')
+# ================================================================
+import hud_core as core
+
+print('  子进程解释器: %s' % core.PY)
+if not core.PY.lower().endswith('python.exe'):
+    print('  [BAD] 子进程应使用 python.exe（pythonw 会导致管道异常）')
+    FAIL += 1
+
+CASES = [
+    ('com.mojang.minecraftpe', 'Minecraft', True),
+    ('com.gameloft.asphalt9', 'Asphalt 9', True),
+    ('com.rockstargames.gta3sa', 'GTA: SA', True),
+    ('com.rockstrgames.gta3jpnios', 'GTA III', True),
+    ('com.netease.mc', '我的世界', True),
+    ('com.pwrd.yh.ios', '幻塔', True),
+    ('com.tencent.tmgp.pubgmhd', '和平精英', True),
+    ('com.miHoYo.GenshinImpact', '原神', True),
+    ('com.deepseek.chat', 'DeepSeek', False),
+    ('com.openai.chat', 'ChatGPT', False),
+    ('com.tencent.xin', 'WeChat', False),
+    ('com.alipay.iphoneclient', 'Alipay', False),
+    ('com.apple.Preferences', '设置', False),
+]
+for bid, name, want in CASES:
+    check('%s (%s)' % (bid, name), core.classify_game(bid, name), want)
+
+print('')
+print('  build_env:')
+check('注入开启', core.build_env(inject=True), ['MTL_HUD_ENABLED=1'])
+check('注入+缩放', core.build_env(inject=True, scale='0.35'),
+      ['MTL_HUD_ENABLED=1', 'MTL_HUD_SCALE=0.35'])
+check('注入关闭', core.build_env(inject=False), [])
+
+
+# ================================================================
+section(2, '依赖自检 check_environment()')
+# ================================================================
+try:
+    items = core.check_environment()
+except Exception as exc:
+    print('  [BAD] check_environment 抛异常: %r' % (exc,))
+    traceback.print_exc()
+    items = []
+    FAIL += 1
+
+KEYS = ['python', 'pip', core.REQUIRED_PACKAGE, 'usbmux',
+        'apple_driver', 'device']
+got_keys = [it['key'] for it in items]
+check('检查项齐全', got_keys, KEYS)
+
+for it in items:
+    mark = ('ok ' if it['ok'] is True
+            else ('BAD' if it['ok'] is False else '·  '))
+    print('  [%s] %-22s %s' % (mark, it['label'], it['detail']))
+
+by_key = {it['key']: it for it in items}
+check('Python 判定为可用', by_key.get('python', {}).get('ok'), True)
+check('pip 判定为可用', by_key.get('pip', {}).get('ok'), True)
+check('pymobiledevice3 判定为已装',
+      by_key.get(core.REQUIRED_PACKAGE, {}).get('ok'), True)
+
+missing_fix = [it['key'] for it in items if 'fix' not in it]
+check('每项都带 fix 字段', missing_fix, [])
+
+dead_end = [it['key'] for it in items
+            if it['ok'] is not True and it['key'] != 'device'
+            and not it['fix']]
+check('缺失项都给出了修复方式', dead_end, [])
+
+
+# ================================================================
+section(3, '安装流程（不真装，只验证决策与流式输出）')
+# ================================================================
+
+need = {it['key']: it for it in items if it['ok'] is not True}
+check('已装的 pymobiledevice3 不在待装列表',
+      core.REQUIRED_PACKAGE in need, False)
+print('  待装项: %s' % (list(need) or '（无）'))
+
+# 流式子进程：能拿到输出、退出码正确
+try:
+    lines = []
+    rc, out = core._run_stream(
+        [core.PY, '-c', "print('hello'); print('world')"],
+        timeout=60, log=lines.append)
+    check('流式命令退出码', rc, 0)
+    check('捕获到输出', 'hello' in out and 'world' in out, True)
+    check('回调收到输出行', len(lines) >= 2, True)
+except Exception as exc:
+    print('  [BAD] _run_stream 异常: %r' % (exc,))
+    traceback.print_exc()
+    FAIL += 1
+
+# 失败路径：非零退出码要如实返回，stderr 要合并进输出
+try:
+    rc, out = core._run_stream(
+        [core.PY, '-c', "import sys; sys.stderr.write('boom'); sys.exit(3)"],
+        timeout=60)
+    check('失败命令退出码透传', rc, 3)
+    check('stderr 被合并进输出', 'boom' in out, True)
+except Exception as exc:
+    print('  [BAD] 失败路径异常: %r' % (exc,))
+    FAIL += 1
+
+# 超时要被强制结束，而不是永久挂住
+try:
+    rc, out = core._run_stream(
+        [core.PY, '-c', 'import time; time.sleep(30)'], timeout=3)
+    check('超时返回 124', rc, 124)
+except Exception as exc:
+    print('  [BAD] 超时路径异常: %r' % (exc,))
+    FAIL += 1
+
+# 这两个探测不该崩，有没有装都算正常
+try:
+    wok, wdetail = core.winget_state()
+    print('  [ok ] winget: %s — %s' % ('可用' if wok else '不可用', wdetail))
+except Exception as exc:
+    print('  [BAD] winget_state 异常: %r' % (exc,))
+    FAIL += 1
+
+try:
+    aok, adetail = core.apple_support_state()
+    print('  [ok ] Apple 组件本地探测: %s — %s'
+          % ('已装' if aok else '未装', adetail))
+except Exception as exc:
+    print('  [BAD] apple_support_state 异常: %r' % (exc,))
+    FAIL += 1
+
+# 安装入口必须存在且可调用（不真的调用，只看签名）
+for fn in ('pip_install', 'install_apple_support', 'open_url'):
+    if not callable(getattr(core, fn, None)):
+        print('  [BAD] hud_core.%s 不存在' % fn)
+        FAIL += 1
+print('  [ok ] 安装入口齐全: pip_install / install_apple_support / open_url')
+
+
+# ================================================================
+section(4, '无设备时的错误处理')
+# ================================================================
+try:
+    dev = core.probe_device()
+    print('  probe_device() -> %r' % (dev,))
+except Exception as exc:
+    print('  [BAD] probe_device 抛出异常: %r' % (exc,))
+    FAIL += 1
+    dev = None
+
+try:
+    apps = core.fetch_apps()
+    print('  fetch_apps() -> %d 个应用（设备已连接）' % len(apps))
+except core.HudError as exc:
+    print('  fetch_apps() 抛 HudError（预期行为）:')
+    print('    %s' % str(exc).replace('\n', '\n    '))
+except Exception as exc:
+    print('  [BAD] 抛出了非 HudError: %r' % (exc,))
+    traceback.print_exc()
+    FAIL += 1
+
+
+# ================================================================
+section(5, 'WPF 桥接（hud_bridge.py，不依赖 Tkinter/pywebview）')
+# ================================================================
+import json
+import subprocess
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+BRIDGE = os.path.join(ROOT, 'hud_bridge.py')
+
+
+def run_bridge(*args):
+    proc = subprocess.run(
+        [sys.executable, BRIDGE, *args], capture_output=True, text=True,
+        encoding='utf-8', timeout=120)
+    events = []
+    result = None
+    for line in proc.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            msg = json.loads(line)
+        except Exception:
+            continue
+        events.append(msg)
+        if msg.get('type') == 'result':
+            result = msg
+    return proc, events, result
+
+
+try:
+    proc, events, res = run_bridge('refresh', '--preview')
+    check('桥接 refresh --preview 退出码', proc.returncode, 0)
+    check('桥接返回 result', res is not None, True)
+    check('预览标记', (res or {}).get('preview'), True)
+    check('预览设备为 iPad Pro', (res or {}).get('device', {}).get('name'), 'iPad Pro')
+    check('预览应用数量', len((res or {}).get('apps', [])), 24)
+    check('预览标记为非真实设备',
+          (res or {}).get('device', {}).get('udid'), '00008110-DEMO-PREVIEW')
+    logs = [e.get('text') for e in events if e.get('type') == 'log']
+    check('预览返回日志', len(logs) >= 1, True)
+except Exception as exc:
+    print('  [BAD] 桥接预览测试失败: %r' % (exc,))
+    traceback.print_exc()
+    FAIL += 1
+
+try:
+    proc, events, res = run_bridge('check')
+    check('桥接 check 退出码', proc.returncode, 0)
+    items = (res or {}).get('items', [])
+    check('环境检查项齐全', [it['key'] for it in items],
+          ['python', 'pip', core.REQUIRED_PACKAGE, 'usbmux',
+           'apple_driver', 'device'])
+    check('桥接 check 返回状态', (res or {}).get('ok'), True)
+except Exception as exc:
+    print('  [BAD] 桥接环境检查测试失败: %r' % (exc,))
+    traceback.print_exc()
+    FAIL += 1
+
+check('WPF 项目文件存在',
+      os.path.exists(os.path.join(ROOT, 'wpf', 'MetalHudLauncher',
+                                  'MetalHudLauncher.csproj')), True)
+print('  hud_bridge.py 与 wpf/ 项目文件存在；GUI 需在 Windows 上用 dotnet 构建。')
+
+
+print('')
+print('=' * 68)
+if FAIL == 0:
+    print('全部通过')
+else:
+    print('有 %d 项失败' % FAIL)
+print('=' * 68)
+sys.exit(1 if FAIL else 0)
+
+========================================================================================
+FILE: demo_data.py
+========================================================================================
+
+"""demo_data.py — 界面预览用的示例数据。
+
+只在 `hud_gui.pyw --preview` / `HUD_GUI_PREVIEW=1` 时使用，
+不会影响真实设备探测、应用读取和启动流程；预览界面会明确标注。
+"""
+
+
+DEMO_DEVICE = {
+    'name': 'iPad Pro',
+    'model': 'iPad14,3',
+    'os': '27.2',
+    'build': '24B5089g',
+    'udid': '00008110-DEMO-PREVIEW',
+    'connection': 'USB',
+}
+
+
+DEMO_APPS = [
+    {'bid': 'com.mojang.minecraftpe', 'name': 'Minecraft',
+     'version': '1.21.120', 'game': True, 'path': ''},
+    {'bid': 'com.gameloft.asphalt9', 'name': 'Asphalt 9',
+     'version': '1.2542421', 'game': True, 'path': ''},
+    {'bid': 'com.miHoYo.GenshinImpact', 'name': '原神',
+     'version': '5.8.0', 'game': True, 'path': ''},
+    {'bid': 'com.miHoYo.Nap', 'name': '绝区零',
+     'version': '2.2.0', 'game': True, 'path': ''},
+    {'bid': 'com.miHoYo.hkrpg', 'name': '崩坏：星穹铁道',
+     'version': '4.0.0', 'game': True, 'path': ''},
+    {'bid': 'com.tencent.tmgp.sgame', 'name': '王者荣耀',
+     'version': '10.2.1', 'game': True, 'path': ''},
+    {'bid': 'com.tencent.tmgp.pubgmhd', 'name': '和平精英',
+     'version': '1.34.12', 'game': True, 'path': ''},
+    {'bid': 'com.activision.callofduty.shooter', 'name': 'Call of Duty: Mobile',
+     'version': '1.0.47', 'game': True, 'path': ''},
+    {'bid': 'com.netease.party', 'name': '蛋仔派对',
+     'version': '1.0.220', 'game': True, 'path': ''},
+    {'bid': 'com.netease.mc', 'name': '我的世界（网易）',
+     'version': '3.6.5', 'game': True, 'path': ''},
+    {'bid': 'com.pwrd.yh.ios', 'name': '幻塔',
+     'version': '4.2.5', 'game': True, 'path': ''},
+    {'bid': 'com.rockstargames.gta3sa', 'name': 'GTA: San Andreas',
+     'version': '2.10', 'game': True, 'path': ''},
+    {'bid': 'com.deepseek.chat', 'name': 'DeepSeek',
+     'version': '2.0.0', 'game': False, 'path': ''},
+    {'bid': 'com.openai.chat', 'name': 'ChatGPT',
+     'version': '1.2025.300', 'game': False, 'path': ''},
+    {'bid': 'com.anthropic.claude', 'name': 'Claude',
+     'version': '1.2025.300', 'game': False, 'path': ''},
+    {'bid': 'com.microsoft.copilot', 'name': 'Copilot',
+     'version': '30.0.0', 'game': False, 'path': ''},
+    {'bid': 'com.tencent.xin', 'name': 'WeChat',
+     'version': '8.0.62', 'game': False, 'path': ''},
+    {'bid': 'com.alipay.iphoneclient', 'name': 'Alipay',
+     'version': '10.7.0', 'game': False, 'path': ''},
+    {'bid': 'com.bilibili.inter', 'name': 'bilibili',
+     'version': '8.40.0', 'game': False, 'path': ''},
+    {'bid': 'com.xingin.xhs', 'name': '小红书',
+     'version': '8.30.0', 'game': False, 'path': ''},
+    {'bid': 'com.taobao.taobao4iphone', 'name': '淘宝',
+     'version': '10.40.0', 'game': False, 'path': ''},
+    {'bid': 'md.obsidian', 'name': 'Obsidian',
+     'version': '1.9.0', 'game': False, 'path': ''},
+    {'bid': 'com.apple.Preferences', 'name': '设置',
+     'version': '27.0', 'game': False, 'path': ''},
+    {'bid': 'com.apple.DocumentsApp', 'name': '文件',
+     'version': '1.0', 'game': False, 'path': ''},
+]
+
+
+========================================================================================
+FILE: hud.py
+========================================================================================
+
+#!/usr/bin/env python3
+"""hud.py — iPad Metal HUD 命令行工具
+
+图形界面版见 hud_gui.pyw（双击即可运行，无需命令行）。
+
+用法
+  python hud.py list
+  python hud.py run com.mojang.minecraftpe
+  python hud.py run com.mojang.minecraftpe --scale 0.35
+  python hud.py run com.mojang.minecraftpe --no-hud      # 对照组
+"""
+
+import argparse
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hud_core as core
+
+
+def cmd_list(args):
+    dev = core.probe_device()
+    if dev is None:
+        print('[!] 没有检测到设备。插好数据线、解锁 iPad，'
+              '并在弹窗点“信任此电脑”。')
+        return 1
+    print('[*] %s | %s | iPadOS %s | %s'
+          % (dev['name'], dev['model'], dev['os'], dev['connection']))
+    try:
+        apps = core.fetch_apps()
+    except core.HudError as exc:
+        print('[!] %s' % exc)
+        return 1
+    for a in apps:
+        print('%-46s %-24s %s'
+              % (a['bid'], a['name'], '疑似游戏' if a['game'] else ''))
+    print('--- 共 %d 个应用 ---' % len(apps))
+    return 0
+
+
+def cmd_run(args):
+    dev = core.probe_device()
+    if dev is None:
+        print('[!] 没有检测到设备。插好数据线、解锁 iPad，'
+              '并在弹窗点“信任此电脑”。')
+        return 1
+    print('[*] %s | iPadOS %s' % (dev['name'], dev['os']))
+    try:
+        ok, msg = core.launch(
+            args.bundle, inject=not args.no_hud, scale=args.scale,
+            align=args.align, kill_first=not args.no_kill,
+            log=lambda m: print('    %s' % m))
+    except core.HudError as exc:
+        print('[!] %s' % exc)
+        return 1
+
+    if not ok:
+        print('[!] %s' % msg)
+        return 1
+
+    if args.shot:
+        print('[*] 等待 %.0f 秒后截图…' % args.shot_delay)
+        time.sleep(args.shot_delay)
+        import subprocess
+        subprocess.run(
+            [core.PY, '-m', 'pymobiledevice3', 'developer', 'dvt',
+             'screenshot', '--userspace', args.shot])
+        if os.path.exists(args.shot):
+            print('[*] 已保存 %s (%d 字节)'
+                  % (args.shot, os.path.getsize(args.shot)))
+        else:
+            print('[!] 截图失败')
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description='在 Windows 上给 App Store 应用开启 Metal Performance HUD'
+                    '（实时帧率）',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='示例:\n'
+               '  python hud.py list\n'
+               '  python hud.py run com.mojang.minecraftpe\n'
+               '  python hud.py run com.mojang.minecraftpe --scale 0.35\n')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+
+    p = sub.add_parser('list', help='列出设备上的应用及 bundle id')
+    p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser('run', help='带 HUD 启动一个应用')
+    p.add_argument('bundle', help='应用的 bundle id')
+    p.add_argument('--no-hud', action='store_true', help='不注入（对照组）')
+    p.add_argument('--scale', default=None, help='HUD 缩放，如 0.35')
+    p.add_argument('--align', default=None, help='HUD 对齐，如 top-right')
+    p.add_argument('--no-kill', action='store_true', help='不先结束旧实例')
+    p.add_argument('--shot', metavar='PNG', help='启动后截图存证')
+    p.add_argument('--shot-delay', type=float, default=15.0,
+                   help='截图前等待秒数，默认 15')
+    p.set_defaults(func=cmd_run)
+
+    args = ap.parse_args()
+    return args.func(args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+
+========================================================================================
+FILE: hud_bridge.py
+========================================================================================
+
+#!/usr/bin/env python3
+"""hud_bridge.py — WPF 前端与 hud_core.py 之间的 JSON-lines 桥。
+
+每条输出一行 JSON：{"type":"log","text":...} / {"type":"result",...}
+WPF 通过子进程调用：
+    python hud_bridge.py refresh [--preview]
+    python hud_bridge.py launch "<json>"
+    python hud_bridge.py check
+    python hud_bridge.py installall
+    python hud_bridge.py installfix <spec>
+    python hud_bridge.py openurl <apple|python|injector>
+"""
+
+import json
+import os
+import sys
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+import hud_core as core
+from demo_data import DEMO_APPS, DEMO_DEVICE
+
+
+def emit(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def log(msg):
+    emit({"type": "log", "text": str(msg)})
+
+
+def result(**kwargs):
+    emit({"type": "result", **kwargs})
+
+
+def cmd_refresh(args):
+    if "--preview" in args:
+        n_game = sum(1 for a in DEMO_APPS if a.get("game"))
+        log("界面预览：已载入 %d 个示例应用（%d 个疑似游戏）。" % (len(DEMO_APPS), n_game))
+        log("示例数据仅用于界面展示，不代表真实设备。")
+        result(
+            ok=True, preview=True, device=dict(DEMO_DEVICE),
+            apps=[dict(a) for a in DEMO_APPS], apps_error=None, error=None,
+        )
+        return 0
+
+    state = {"logged": False}
+
+    def say(msg):
+        state["logged"] = True
+        log(msg)
+
+    error = None
+    dev = None
+    try:
+        dev = core.probe_device()
+    except core.HudError as exc:
+        say("[错误] %s" % exc)
+    except Exception as exc:
+        error = "检测设备失败：%r" % (exc,)
+        say("[错误] %s" % error)
+
+    if dev is None:
+        if not state["logged"]:
+            say("未检测到设备：请连接 iPad、解锁并信任此电脑。")
+        result(ok=True, preview=False, device=None, apps=[],
+               apps_error=None, error=error)
+        return 0
+
+    apps = []
+    apps_error = None
+    try:
+        apps = core.fetch_apps()
+        if apps:
+            n_game = sum(1 for a in apps if a.get("game"))
+            say("已读取 %d 个应用（其中 %d 个疑似游戏）。双击一行即可启动。"
+                % (len(apps), n_game))
+        else:
+            say("已连接设备，但没有读取到已安装的应用。")
+    except core.HudError as exc:
+        apps_error = str(exc)
+        say("[错误] %s" % apps_error)
+        say("    如果提示缺少组件，打开「运行环境」检查处理。")
+    except Exception as exc:
+        apps_error = "读取应用列表失败：%r" % (exc,)
+        say("[错误] %s" % apps_error)
+
+    result(ok=True, preview=False, device=dev, apps=apps,
+           apps_error=apps_error, error=error)
+    return 0
+
+
+def cmd_launch(args):
+    payload = json.loads(args[0]) if args else {}
+    bundle_id = str(payload.get("bundle_id") or "")
+    inject = bool(payload.get("inject", True))
+    scale = payload.get("scale") or None
+    kill_first = bool(payload.get("kill_first", True))
+    log("─" * 40)
+    log("启动 %s" % bundle_id)
+    try:
+        ok, msg = core.launch(
+            bundle_id, inject=inject, scale=scale, kill_first=kill_first,
+            log=log)
+    except core.HudError as exc:
+        ok, msg = False, str(exc)
+    except Exception as exc:
+        log(traceback.format_exc())
+        ok, msg = False, "未预期的错误：%r" % (exc,)
+    if ok:
+        log("[成功] %s" % msg)
+        if inject:
+            log("    现在看 iPad 屏幕右上角，应出现 FPS 面板。")
+    else:
+        log("[失败] %s" % str(msg).replace("\n", " "))
+    result(ok=bool(ok), message=str(msg), inject=inject)
+    return 0
+
+
+def cmd_check(_args):
+    try:
+        items = core.check_environment()
+    except Exception as exc:
+        log("[错误] 检查失败：%r" % (exc,))
+        result(ok=False, items=[], error=repr(exc))
+        return 0
+    for it in items:
+        mark = "✓" if it.get("ok") is True else ("✗" if it.get("ok") is False else "·")
+        log("  %s %s — %s" % (mark, it.get("label", ""), it.get("detail", "")))
+    result(ok=True, items=items, error=None)
+    return 0
+
+
+def _run_tasks(tasks):
+    results = []
+    for name, fn in tasks:
+        log("")
+        log(">>> %s" % name)
+        try:
+            ok, msg = fn()
+        except Exception as exc:
+            log(traceback.format_exc())
+            ok, msg = False, "未预期的错误：%r" % (exc,)
+        results.append((name, bool(ok)))
+        for line in str(msg).splitlines():
+            log("    " + line)
+        log("<<< %s：%s" % (name, "成功" if ok else "失败"))
+    bad = [n for n, ok in results if not ok]
+    log("")
+    if bad:
+        log("有 %d 项没成功：%s" % (len(bad), "、".join(bad)))
+    else:
+        log("全部安装完成，重新检查一遍…")
+    return results
+
+
+def cmd_installall(_args):
+    log("先检查一遍，只装缺的部分…")
+    try:
+        items = core.check_environment()
+    except Exception as exc:
+        log("[错误] 检查失败：%r" % (exc,))
+        result(ok=False, error=repr(exc), installed=[], failed=[])
+        return 0
+    need = {it["key"]: it for it in items if it.get("ok") is not True}
+    tasks = []
+    if "pip" in need:
+        tasks.append(("pip", lambda: (
+            False,
+            "pip 缺失。请重装 Python 并勾选 pip，或运行：\n"
+            "  %s -m ensurepip --upgrade" % core.PY)))
+    if core.REQUIRED_PACKAGE in need:
+        tasks.append((
+            "%s（pip 安装）" % core.REQUIRED_PACKAGE,
+            lambda: core.pip_install(core.REQUIRED_PACKAGE, log=log)))
+    if "apple_driver" in need:
+        tasks.append((
+            "Apple 移动设备支持（winget 安装）",
+            lambda: core.install_apple_support(log=log)))
+    if not tasks:
+        log("没有缺失项，无需安装。")
+        log("如果 iPad 仍连不上，检查数据线、解锁屏幕、点“信任此电脑”。")
+        result(ok=True, installed=[], failed=[])
+        return 0
+    log("需要安装 %d 项。" % len(tasks))
+    results = _run_tasks(tasks)
+    result(ok=True,
+           installed=[n for n, ok in results if ok],
+           failed=[n for n, ok in results if not ok])
+    return 0
+
+
+def cmd_installfix(args):
+    spec = args[0] if args else ""
+    if spec == "pip":
+        log("pip 通常随 Python 一起安装。")
+        log("如果它真的缺失，请重装 Python 并勾选 pip，或者运行：")
+        log("  %s -m ensurepip --upgrade" % core.PY)
+        results = []
+    elif spec == "apple":
+        results = _run_tasks([(
+            "Apple 移动设备支持（winget 安装）",
+            lambda: core.install_apple_support(log=log))])
+    else:
+        results = _run_tasks([(
+            "%s（pip 安装）" % spec,
+            lambda: core.pip_install(spec, log=log))])
+    result(ok=True,
+           installed=[n for n, ok in results if ok],
+           failed=[n for n, ok in results if not ok])
+    return 0
+
+
+def cmd_openurl(args):
+    kind = args[0] if args else ""
+    urls = {
+        "apple": core.APPLE_DOWNLOAD_URL,
+        "python": core.PYTHON_DOWNLOAD_URL,
+        "injector": "https://github.com/wurezhwe/iOS-MetalHUD-Injector",
+    }
+    url = urls.get(kind)
+    if not url:
+        result(ok=False, error="unknown link")
+        return 0
+    try:
+        core.open_url(url)
+        result(ok=True)
+    except Exception as exc:
+        result(ok=False, error=repr(exc))
+    return 0
+
+
+COMMANDS = {
+    "refresh": cmd_refresh,
+    "launch": cmd_launch,
+    "check": cmd_check,
+    "installall": cmd_installall,
+    "installfix": cmd_installfix,
+    "openurl": cmd_openurl,
+}
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        result(ok=False, error="unknown command")
+        return 2
+    cmd = sys.argv[1]
+    args = sys.argv[2:]
+    try:
+        return COMMANDS[cmd](args)
+    except Exception as exc:
+        log(traceback.format_exc())
+        result(ok=False, error=repr(exc))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+========================================================================================
+FILE: hud_core.py
+========================================================================================
+
+#!/usr/bin/env python3
+"""hud_core.py — iPad Metal HUD 的核心逻辑
+
+被 hud.py（命令行）和 hud_gui.pyw（图形界面）共用，本身不打印任何东西。
+
+原理
+  iPadOS 设置里的 Developer -> Show Graphics HUD 开关，只对带
+  get-task-allow entitlement 的进程生效（Xcode 调试构建 / 自签应用）。
+  App Store 应用没有这个 entitlement，所以那个开关对它们无效。
+
+  但 Metal 运行时在进程启动时读取环境变量 MTL_HUD_ENABLED，
+  这是进程级的，不检查应用签名，因此对 App Store 应用同样有效。
+  用 USB 走 developer dvt launch --env 把它注入进去即可。
+
+  这在 macOS 上是 devicectl device process launch -e，
+  但 devicectl 只有 Mac 有 —— 这就是纯 Windows 方案少有人提的原因。
+
+文件后半段是依赖自检与安装，供界面的「依赖检查 / 一键安装」用。
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+__all__ = [
+    'HudError', 'list_devices', 'probe_device', 'fetch_apps', 'launch',
+    'DEFAULT_DEVICE_OPTS', 'classify_game', 'mount_ddi', 'build_env',
+    'kill_app',
+    # 依赖自检与安装
+    'REQUIRED_PACKAGE', 'APPLE_DOWNLOAD_URL', 'PYTHON_DOWNLOAD_URL',
+    'check_environment', 'pip_install', 'install_apple_support', 'open_url',
+    'package_version', 'python_info', 'pip_version', 'winget_state',
+    'apple_support_state', 'usbmux_state',
+]
+
+# ---------------------------------------------------------------- 子进程
+
+DEFAULT_DEVICE_OPTS = ('--userspace',)
+
+# 防止 pythonw 下每次调用都闪一个黑窗
+_CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
+
+
+def _base_python():
+    """图形界面用 pythonw 启动时，子进程仍走 python.exe，避免管道异常。"""
+    exe = sys.executable
+    folder, name = os.path.split(exe)
+    if name.lower() in ('pythonw.exe', 'pythonw'):
+        cand = os.path.join(folder, 'python.exe')
+        if os.path.exists(cand):
+            return cand
+    return exe
+
+
+PY = _base_python()
+_PMD3 = [PY, '-m', 'pymobiledevice3']
+
+
+class HudError(Exception):
+    """给界面直接显示的、带人话描述的错误。"""
+
+
+def _run(args, timeout=240, _allow_fallback=True):
+    """跑子进程，返回 (returncode, stdout, stderr)。
+
+    优先用管道抓输出。某些受限环境（无控制台的 pythonw、
+    或禁止子进程打开匿名管道的沙箱）会拒绝管道，此时自动退回到
+    临时文件重定向 —— 这条路子进程写的是普通文件，不受管道限制。
+    """
+    try:
+        p = subprocess.run(
+            args, capture_output=True, text=True,
+            encoding='utf-8', errors='replace', timeout=timeout,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+        return p.returncode, p.stdout or '', p.stderr or ''
+    except FileNotFoundError as exc:
+        raise HudError('找不到 Python 解释器：%s' % args[0]) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise HudError('命令超时（超过 %s 秒）' % timeout) from exc
+    except OSError as exc:
+        if not _allow_fallback:
+            raise HudError('无法启动子进程：%r' % (exc,)) from exc
+        return _run_via_files(args, timeout)
+
+
+def _run_via_files(args, timeout):
+    """管道不可用时的退路：把 stdout/stderr 重定向到临时文件。"""
+    import tempfile
+
+    out_path = err_path = None
+    try:
+        fd_o, out_path = tempfile.mkstemp(suffix='.out')
+        os.close(fd_o)
+        fd_e, err_path = tempfile.mkstemp(suffix='.err')
+        os.close(fd_e)
+
+        with open(out_path, 'w', encoding='utf-8') as fo, \
+                open(err_path, 'w', encoding='utf-8') as fe:
+            p = subprocess.run(args, stdout=fo, stderr=fe, timeout=timeout,
+                               creationflags=_CREATE_NO_WINDOW)
+
+        with open(out_path, 'r', encoding='utf-8', errors='replace') as f:
+            out = f.read()
+        with open(err_path, 'r', encoding='utf-8', errors='replace') as f:
+            err = f.read()
+        return p.returncode, out, err
+    except subprocess.TimeoutExpired as exc:
+        raise HudError('命令超时（超过 %s 秒）' % timeout) from exc
+    except Exception as exc:
+        raise HudError('无法启动子进程：%r' % (exc,)) from exc
+    finally:
+        for path in (out_path, err_path):
+            if path:
+                try:
+                    os.unlink(path)
+                except Exception:
+                    pass
+
+
+def _run_stream(args, timeout=1800, log=None, poll=0.4):
+    """跑子进程，边跑边把新增输出喂给 log 回调。
+
+    安装类命令（pip / winget）要跑几分钟，只给个转圈没法判断卡在哪，
+    所以这里要实时输出。同样不走管道：子进程写普通文件，我们轮询读，
+    这样在 pythonw 和受限沙箱里都不会被管道限制卡住。
+
+    返回 (returncode, 全部输出文本)。124 表示超时。
+    """
+    import tempfile
+
+    fd, path = tempfile.mkstemp(suffix='.stream')
+    os.close(fd)
+    read_pos = 0
+    rc = None
+    try:
+        fout = open(path, 'wb')
+        try:
+            p = subprocess.Popen(
+                args, stdout=fout, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                creationflags=_CREATE_NO_WINDOW)
+        except OSError as exc:
+            fout.close()
+            raise HudError('无法启动子进程：%r' % (exc,)) from exc
+
+        t0 = time.time()
+        reader = open(path, 'rb')
+        try:
+            while True:
+                rc = p.poll()
+                try:
+                    reader.seek(read_pos)
+                    data = reader.read()
+                    read_pos = reader.tell()
+                except Exception:
+                    data = b''
+                if data and log:
+                    text = data.decode('utf-8', 'replace')
+                    for line in text.splitlines():
+                        if line.strip():
+                            try:
+                                log(line.rstrip())
+                            except Exception:
+                                pass
+                if rc is not None:
+                    break
+                if time.time() - t0 > timeout:
+                    p.kill()
+                    p.wait()
+                    rc = 124
+                    break
+                time.sleep(poll)
+        finally:
+            reader.close()
+        fout.close()
+
+        with open(path, 'rb') as f:
+            text = f.read().decode('utf-8', 'replace')
+        if rc == 124:
+            return 124, text + '\n（命令超时，已强制结束）'
+        return rc, text
+    finally:
+        try:
+            os.unlink(path)
+        except Exception:
+            pass
+
+
+def _tail(text, n=10):
+    """取输出的最后 n 行非空内容，用来当错误摘要。"""
+    lines = [l for l in (text or '').splitlines() if l.strip()]
+    return '\n'.join(lines[-n:])
+
+
+def _load_json(txt):
+    """pymobiledevice3 偶尔会在 JSON 前后带日志行，这里容错解析。"""
+    txt = (txt or '').strip()
+    if not txt:
+        raise ValueError('输出为空')
+    try:
+        return json.loads(txt)
+    except Exception:
+        pass
+    lines = txt.splitlines()
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if s.startswith('[') or s.startswith('{'):
+            try:
+                return json.loads('\n'.join(lines[i:]))
+            except Exception:
+                continue
+    raise ValueError('没有找到 JSON')
+
+
+# ---------------------------------------------------------------- 设备
+
+
+def list_devices():
+    """返回 USB 上的设备列表（可能为空）。"""
+    rc, out, err = _run(_PMD3 + ['usbmux', 'list'], 60)
+    try:
+        data = _load_json(out)
+    except Exception:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [d for d in data if isinstance(d, dict)]
+
+
+def probe_device():
+    """返回第一台 USB 设备的信息 dict；没有设备时返回 None。"""
+    devs = list_devices()
+    if not devs:
+        return None
+    d = devs[0]
+    return {
+        'name': d.get('DeviceName') or '未知设备',
+        'model': d.get('ProductType') or '',
+        'os': d.get('ProductVersion') or '',
+        'build': d.get('BuildVersion') or '',
+        'udid': d.get('UniqueDeviceID') or d.get('Identifier') or '',
+        'connection': d.get('ConnectionType') or 'USB',
+    }
+
+
+# ---------------------------------------------------------------- 应用
+
+# 已知的游戏 / 图形类 bundle id 片段。App Store 应用无法离线读取
+# 二进制来确认是否链接了 Metal.framework，这里用发行商前缀做启发式判断，
+# 界面上明确标注为“疑似”，不假装是精确检测。
+_GAME_ID_HINTS = (
+    'mojang', 'gameloft', 'rockstar', 'rockstrgames', 'epicgames',
+    'activision', 'ubisoft', 'supercell', 'roblox', 'innersloth', 'ustwo',
+    'zynga', 'hyperbeard', 'devolver', 'playdead', 'fingersoft', 'imangi',
+    'halfbrick', 'rovio', 'mediocre', 'noodlecake', 'sega', 'capcom',
+    'square-enix', 'squareenix', 'bandainamco', 'koeitecmo', 'cygames',
+    'mihoyo', 'hoyoverse', 'garena', 'vng.', 'pubg', 'freefire',
+    'riotgames', 'blizzard', 'bethesda', 'take2', 'nintendo', 'pokemon',
+    'niantic', 'scopely', 'dreamhaven', 'plarium', 'lilithgame',
+    'archosaur', 'yoozoo', 'hypergryph', 'shootergame',
+    'tencent.ig', 'tencent.tmgp', 'tencent.qqgame',
+    'king.com', 'ea.gp', 'ea.', '2k.', 'igg.',
+    # 国内发行商 / 具体游戏
+    'netease.mc', 'netease.games', 'netease.moba', 'netease.onmyoji',
+    'netease.identity', 'netease.reg', 'netease.tom',
+    'pwrd.', 'tmgp.', 'smoba', 'xiaoheihe.game',
+    'minecraft', 'roblox',
+)
+
+_GAME_NAME_HINTS = (
+    'gta', 'asphalt', 'minecraft', 'roblox', 'among us', 'free fire',
+    'pubg', 'call of duty', 'clash', 'brawl', 'clans', 'warzone',
+    '原神', '崩坏', '王者', '和平精英', '使命召唤', '幻塔', '明日方舟',
+    '第五人格', '我的世界', '香肠派对', '光遇', '游戏',
+)
+
+
+def classify_game(bundle_id, display_name):
+    """粗略判断是不是游戏类应用（疑似用 Metal 渲染）。"""
+    bid = (bundle_id or '').lower()
+    name = (display_name or '').lower()
+    for h in _GAME_ID_HINTS:
+        if h in bid:
+            return True
+    for h in _GAME_NAME_HINTS:
+        if h in name:
+            return True
+    return False
+
+
+def fetch_apps(device_opts=DEFAULT_DEVICE_OPTS):
+    """列出设备上用户安装的应用。
+
+    返回 [{'bid','name','version','game','path'}, ...]，按名称排序。
+    失败时抛 HudError。
+    """
+    rc, out, err = _run(
+        _PMD3 + ['developer', 'dvt', 'applist'] + list(device_opts), 300)
+
+    txt = (out or '').strip()
+    if not txt:
+        detail = (err or '').strip()[:300]
+        if 'not connected' in detail.lower():
+            raise HudError('设备未连接。请插好数据线、解锁 iPad，'
+                           '并在弹窗中点“信任此电脑”。')
+        raise HudError('读取应用列表失败。\n%s' % (detail or '无输出'))
+
+    try:
+        data = _load_json(txt)
+    except Exception as exc:
+        raise HudError('无法解析应用列表（%s）。\n%s' % (exc, txt[:200])) from exc
+
+    seen = {}
+    for a in data:
+        if not isinstance(a, dict) or a.get('Type') != 'User':
+            continue
+        bid = a.get('CFBundleIdentifier')
+        if not bid or bid in seen:
+            continue
+        name = a.get('DisplayName') or bid.split('.')[-1]
+        seen[bid] = {
+            'bid': bid,
+            'name': name,
+            'version': a.get('Version') or '',
+            'game': classify_game(bid, name),
+            'path': a.get('BundlePath') or '',
+        }
+
+    return sorted(seen.values(), key=lambda x: x['name'].lower())
+
+
+# ---------------------------------------------------------------- 启动
+
+
+def build_env(inject=True, scale=None, align=None):
+    """构造要注入的环境变量列表。"""
+    if not inject:
+        return []
+    envs = ['MTL_HUD_ENABLED=1']
+    if scale is not None and str(scale).strip():
+        envs.append('MTL_HUD_SCALE=%s' % scale)
+    if align:
+        envs.append('MTL_HUD_ALIGNMENT=%s' % align)
+    return envs
+
+
+def kill_app(bundle_id, device_opts=DEFAULT_DEVICE_OPTS):
+    """结束已在运行的实例，忽略失败（本来就没在跑也会报错）。"""
+    try:
+        _run(_PMD3 + ['developer', 'dvt', 'kill'] + list(device_opts) + [bundle_id],
+             120)
+    except HudError:
+        pass
+
+
+def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
+           device_opts=DEFAULT_DEVICE_OPTS, log=None):
+    """带 Metal HUD 启动应用。
+
+    返回 (ok: bool, message: str)。log 是可选的单参数回调，用于逐步报进度。
+    """
+    def say(msg):
+        if log:
+            try:
+                log(msg)
+            except Exception:
+                pass
+
+    opts = list(device_opts)
+
+    if kill_first:
+        say('结束已在运行的实例…')
+        kill_app(bundle_id, opts)
+        time.sleep(1.2)
+
+    envs = build_env(inject, scale, align)
+    cmd = _PMD3 + ['developer', 'dvt', 'launch'] + opts
+    for e in envs:
+        cmd += ['--env', e]
+    cmd += [bundle_id]
+
+    say('注入 %s' % ('、'.join(envs) if envs else '(无)'))
+    rc, out, err = _run(cmd, 300)
+
+    msg = (out or '').strip() or (err or '').strip()
+    msg = msg[:400]
+
+    if rc != 0:
+        low = msg.lower()
+        if 'not connected' in low:
+            hint = '设备未连接，请重新插线并在 iPad 上点“信任此电脑”。'
+        elif 'invalid' in low and 'service' in low:
+            hint = ('开发者服务不可用。请在界面点“依赖检查”，'
+                    '或手动执行：\n'
+                    'python -m pymobiledevice3 mounter auto-mount')
+        elif 'not found' in low or 'no such' in low:
+            hint = '找不到该 bundle id，请点“刷新”重新读取应用列表。'
+        else:
+            hint = ('启动失败。部分游戏有反调试保护，会拒绝以调试方式启动，'
+                    '这类应用无法用本工具。')
+        return False, '%s\n\n%s' % (msg or '(无输出)', hint)
+
+    say('已启动：%s' % msg)
+    return True, msg
+
+
+def mount_ddi(device_opts=DEFAULT_DEVICE_OPTS):
+    """挂载开发者磁盘镜像（applist 报服务错误时用）。"""
+    rc, out, err = _run(_PMD3 + ['mounter', 'auto-mount'], 600)
+    return rc == 0, ((out or '').strip() or (err or '').strip())[:400]
+
+
+# ================================================================
+#  依赖自检与安装
+# ================================================================
+
+REQUIRED_PACKAGE = 'pymobiledevice3'
+APPLE_DOWNLOAD_URL = 'https://support.apple.com/zh-cn/106372'
+PYTHON_DOWNLOAD_URL = 'https://www.python.org/downloads/windows/'
+
+# winget 里可能提供 Apple 设备支持的包 id，按优先级排列。
+# 不硬编码假设哪个存在，运行时先 search 确认再用。
+_APPLE_WINGET_IDS = ('Apple.AppleDevices', 'Apple.iTunes')
+
+
+def python_info():
+    """当前解释器信息。"""
+    return {
+        'version': '%d.%d.%d' % sys.version_info[:3],
+        'exe': PY,
+        'ok': sys.version_info >= (3, 8),
+    }
+
+
+def package_version(name):
+    """已安装则返回版本号，否则 None。
+
+    走 importlib.metadata，在当前进程里直接查，不启子进程，很快。
+    """
+    try:
+        from importlib.metadata import version as _v
+        return _v(name)
+    except Exception:
+        return None
+
+
+def pip_version():
+    """返回 pip 版本行；不可用返回 None。"""
+    try:
+        rc, out, err = _run([PY, '-m', 'pip', '--version'], 90)
+    except HudError:
+        return None
+    if rc != 0:
+        return None
+    lines = (out or err).strip().splitlines()
+    return lines[0].strip() if lines else 'pip'
+
+
+def _apple_support_dirs():
+    """磁盘上 Apple 移动设备支持组件的可能位置。"""
+    pf = os.environ.get('ProgramFiles') or r'C:\Program Files'
+    pf86 = os.environ.get('ProgramFiles(x86)') or r'C:\Program Files (x86)'
+    cands = [
+        os.path.join(pf, 'Common Files', 'Apple', 'Mobile Device Support'),
+        os.path.join(pf86, 'Common Files', 'Apple', 'Mobile Device Support'),
+        os.path.join(pf, 'Apple', 'Apple Devices'),
+        os.path.join(pf, 'Apple', 'Mobile Device Support'),
+        os.path.join(pf86, 'Apple', 'Mobile Device Support'),
+    ]
+    return [p for p in cands if os.path.isdir(p)]
+
+
+def _apple_services():
+    """注册表里 Apple 移动设备相关的服务名。"""
+    names = []
+    try:
+        import winreg
+    except Exception:
+        return names
+    try:
+        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                             r'SYSTEM\CurrentControlSet\Services')
+    except Exception:
+        return names
+    try:
+        i = 0
+        while True:
+            try:
+                n = winreg.EnumKey(key, i)
+            except OSError:
+                break
+            i += 1
+            low = n.lower()
+            if any(t in low for t in ('applemobiledevice', 'usbmux',
+                                      'appledevices')):
+                names.append(n)
+    finally:
+        try:
+            key.Close()
+        except Exception:
+            pass
+    return sorted(set(names))
+
+
+def apple_support_state():
+    """本地探测 Apple 移动设备支持组件。返回 (ok, detail)。只读，不联网。"""
+    dirs = _apple_support_dirs()
+    svcs = _apple_services()
+    if dirs:
+        return True, '已安装（%s）' % dirs[0]
+    if svcs:
+        return True, '已安装（服务 %s）' % '、'.join(svcs[:2])
+    return False, '未检测到 Apple 移动设备支持组件'
+
+
+def usbmux_state():
+    """能不能真的和 usbmux 说上话。返回 (ok, detail, devices)。
+
+    这一项比查文件更有说服力：驱动装没装，试一次就知道。
+    需要 pymobiledevice3 已安装，否则返回 False。
+    """
+    try:
+        rc, out, err = _run(_PMD3 + ['usbmux', 'list'], 90)
+    except HudError as exc:
+        return False, str(exc), []
+    txt = (out or '').strip()
+    if rc != 0:
+        lines = [l for l in ((err or out) or '').strip().splitlines() if l.strip()]
+        return False, (lines[-1] if lines else 'usbmux 调用失败')[:160], []
+    try:
+        data = _load_json(txt)
+    except Exception:
+        return False, 'usbmux 返回了无法解析的内容', []
+    if not isinstance(data, list):
+        return False, 'usbmux 返回结构异常', []
+    return True, '可用', [d for d in data if isinstance(d, dict)]
+
+
+def winget_state():
+    """winget 是否可用。返回 (ok, 版本行或原因)。"""
+    try:
+        rc, out, err = _run(['winget', '--version'], 90)
+    except HudError:
+        return False, '未找到 winget（可在 Microsoft Store 安装“应用安装程序”）'
+    if rc != 0:
+        # Windows 退出码有时以无符号 32 位回来，有时是有符号，
+        # 统一掩到 32 位再比，两种写法都能认出 0x8A150001。
+        rc_u = rc & 0xFFFFFFFF
+        msg = ' '.join(((err or out) or '').split())[:160]
+        # 0x8A150001 = APPINSTALLER_CLI_ERROR_INTERNAL_ERROR。
+        # 在非交互会话（服务、被沙箱包裹的父进程）里跑 winget 很常见，
+        # 用户双击启动时一般不会遇到。
+        if rc_u == 0x8A150001 or '8a150001' in msg.lower():
+            return False, ('winget 在当前会话中无法运行（0x8A150001），'
+                           '双击启动本程序通常就正常了')
+        return False, msg or ('winget 调用失败（退出码 0x%08X）' % rc_u)
+    lines = (out or err).strip().splitlines()
+    return True, (lines[0].strip() if lines else 'winget')
+
+
+def check_environment():
+    """跑一遍完整自检，返回检查项列表。
+
+    每项是一个 dict：
+      key     稳定标识
+      label   显示名
+      ok      True / False / None（None = 前置缺失，本项没测）
+      detail  一句话说明
+      fix     None / 'pip' / 'pymobiledevice3' / 'apple' / 'browser_apple'
+              / 'browser_python'
+    """
+    items = []
+
+    info = python_info()
+    items.append({
+        'key': 'python',
+        'label': 'Python 解释器',
+        'ok': info['ok'],
+        'detail': '%s　%s' % (info['version'], info['exe']),
+        'fix': None if info['ok'] else 'browser_python',
+    })
+
+    pipv = pip_version()
+    items.append({
+        'key': 'pip',
+        'label': 'pip',
+        'ok': bool(pipv),
+        'detail': pipv or '不可用，建议重装 Python 并勾选 pip',
+        'fix': None if pipv else 'pip',
+    })
+
+    pkg = package_version(REQUIRED_PACKAGE)
+    items.append({
+        'key': REQUIRED_PACKAGE,
+        'label': REQUIRED_PACKAGE,
+        'ok': bool(pkg),
+        'detail': ('已安装 %s' % pkg) if pkg else '未安装（USB 通信全靠它）',
+        'fix': REQUIRED_PACKAGE,
+    })
+
+    if pkg:
+        uok, udetail, devs = usbmux_state()
+    else:
+        uok, udetail, devs = None, '需要先安装 %s' % REQUIRED_PACKAGE, []
+    items.append({
+        'key': 'usbmux',
+        'label': 'usbmux 通信',
+        'ok': uok,
+        'detail': udetail,
+        'fix': None,
+    })
+
+    lok, ldetail = apple_support_state()
+    if uok:
+        # 实测能通，比查文件可靠，就算本地没找到痕迹也判为就绪
+        aok, adetail = True, '%s（usbmux 实测可用）' % ldetail
+    else:
+        aok, adetail = lok, ldetail
+    items.append({
+        'key': 'apple_driver',
+        'label': 'Apple 移动设备支持',
+        'ok': aok,
+        'detail': adetail,
+        'fix': 'apple',
+    })
+
+    if devs:
+        d = devs[0]
+        dok = True
+        ddetail = '%s · %s %s · %s' % (
+            d.get('DeviceName') or '未知设备',
+            d.get('DeviceClass') or '',
+            d.get('ProductVersion') or '',
+            d.get('ConnectionType') or 'USB')
+    elif uok:
+        dok = False
+        ddetail = '通信正常，但没有设备。插线并解锁 iPad。'
+    else:
+        dok = None
+        ddetail = '需要 usbmux 可用后才能检测'
+    items.append({
+        'key': 'device',
+        'label': 'iPad 连接',
+        'ok': dok,
+        'detail': ddetail,
+        'fix': None,
+    })
+
+    return items
+
+
+def pip_install(spec=None, upgrade=True, user=False, log=None, timeout=1800):
+    """跑 pip install，输出实时喂给 log。返回 (ok, message)。
+
+    spec 可以是包名，也可以是 'pip' 这种要升级的组件。
+    """
+    if not spec:
+        spec = REQUIRED_PACKAGE
+    args = [PY, '-m', 'pip', 'install']
+    if upgrade:
+        args.append('--upgrade')
+    if user:
+        args.append('--user')
+    args.append(spec)
+
+    if log:
+        log('$ ' + ' '.join(args))
+
+    try:
+        rc, out = _run_stream(args, timeout, log)
+    except HudError as exc:
+        return False, str(exc)
+
+    if rc == 0:
+        return True, '安装完成。' + (
+            '\n' + _tail(out, 3) if _tail(out, 3) else '')
+
+    tail = _tail(out, 12)
+    low = (out or '').lower()
+    if 'access is denied' in low or 'permissionerror' in low \
+            or 'winerror 5' in low:
+        tail += ('\n\n提示：当前 Python 装在需要管理员权限的目录。'
+                 '请关掉本程序，右键“以管理员身份运行”再试。')
+    elif 'no matching distribution' in low or 'could not find a version' in low:
+        tail += '\n\n提示：检查网络/代理。国内可加镜像源，例如\n' \
+                '  pip install -U pymobiledevice3 -i ' \
+                'https://pypi.tuna.tsinghua.edu.cn/simple'
+    return False, tail
+
+
+def install_apple_support(log=None, timeout=2400):
+    """用 winget 装 Apple 设备支持。返回 (ok, message)。
+
+    装之前先 winget search 确认包真的存在，不硬猜包 id。
+    """
+    ok, info = winget_state()
+    if not ok:
+        return False, ('%s\n\n可手动下载安装：%s'
+                       % (info, APPLE_DOWNLOAD_URL))
+
+    target = None
+    for pid in _APPLE_WINGET_IDS:
+        try:
+            rc, out, err = _run(
+                ['winget', 'search', '--id', pid, '--exact',
+                 '--accept-source-agreements'], 180)
+        except HudError:
+            continue
+        if rc == 0 and pid.lower() in (out or '').lower():
+            target = pid
+            break
+
+    if target is None:
+        return False, ('winget 源里没找到 Apple 设备支持包。\n'
+                       '请点旁边的“去下载”，或手动访问：\n%s'
+                       % APPLE_DOWNLOAD_URL)
+
+    args = ['winget', 'install', '--id', target, '--exact',
+            '--accept-package-agreements', '--accept-source-agreements']
+    if log:
+        log('$ ' + ' '.join(args))
+
+    try:
+        rc, out = _run_stream(args, timeout, log)
+    except HudError as exc:
+        return False, str(exc)
+
+    if rc == 0:
+        return True, ('已安装 %s。\n'
+                      '如果马上插 iPad 没反应，重启一次电脑再试。' % target)
+    return False, _tail(out, 12)
+
+
+def open_url(url):
+    """用系统默认浏览器打开链接。返回是否成功。"""
+    try:
+        if os.name == 'nt':
+            os.startfile(url)  # noqa: S606 - 用户点按钮才会走到这里
+        else:
+            import webbrowser
+            webbrowser.open(url)
+        return True
+    except Exception:
+        return False
+
+========================================================================================
+FILE: START_HERE.bat
+========================================================================================
+
+@echo off
+setlocal
+cd /d "%~dp0"
+
+where python >nul 2>nul
+if errorlevel 1 (
+    echo Python 3.10 or newer was not found.
+    echo Install Python from https://www.python.org/downloads/windows/
+    echo Enable "Add Python to PATH", then run this file again.
+    pause
+    exit /b 1
+)
+
+python -m pip show pymobiledevice3 >nul 2>nul
+if errorlevel 1 (
+    echo Installing the required iOS device support library...
+    python -m pip install -r "%~dp0requirements.txt"
+    if errorlevel 1 (
+        echo Dependency installation failed. Check your internet connection and Python setup.
+        pause
+        exit /b 1
+    )
+)
+
+if exist "%~dp0MetalHudLauncher.exe" (
+    start "" "%~dp0MetalHudLauncher.exe"
+    exit /b 0
+)
+
+call "%~dp0启动.bat"
+
+
+========================================================================================
+FILE: .github/workflows/windows-build.yml
+========================================================================================
+
+name: Windows EXE Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Test and publish Windows x64 launcher
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python backend dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run Python self-tests
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python selftest.py
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish self-contained Windows x64 application
+        shell: pwsh
+        run: dotnet publish .\wpf\MetalHudLauncher\MetalHudLauncher.csproj --configuration Release --runtime win-x64 --self-contained true --output .\publish -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+
+      - name: Package Python backend and first-run helper
+        shell: pwsh
+        run: |
+          Copy-Item hud_bridge.py,hud_core.py,demo_data.py,requirements.txt,START_HERE.bat,LICENSE,README.md .\publish\
+          if (-not (Test-Path .\publish\MetalHudLauncher.exe)) {
+            throw "Publish did not produce MetalHudLauncher.exe"
+          }
+          Compress-Archive -Path .\publish\* -DestinationPath .\MetalHUD-Launcher-Windows-x64.zip -Force
+
+      - name: Upload Windows launcher ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetalHUD-Launcher-Windows-x64
+          path: .\MetalHUD-Launcher-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
