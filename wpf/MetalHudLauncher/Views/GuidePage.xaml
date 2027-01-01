@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="指南"
+    Title="Guide"
     Background="Transparent"
     FontFamily="Segoe UI Variable Text, Segoe UI"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}">
@@ -21,7 +21,7 @@
                     FontFamily="Segoe UI Variable Display, Segoe UI"
                     FontSize="26"
                     FontWeight="SemiBold"
-                    Text="指南" />
+                    Text="Guide" />
                 <TextBlock
                     Margin="0,3,0,0"
                     FontSize="12.5"
@@ -137,9 +137,9 @@
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                         LineHeight="19"
                                         TextWrapping="Wrap">
-                                        <Run Text="调用 " />
+                                        <Run Text="Run " />
                                         <Run FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Text="pymobiledevice3 developer dvt launch --env MTL_HUD_ENABLED=1 &lt;bundle-id&gt;" />
-                                        <Run Text="  to launch the app. No Mac or Xcode is required." />
+                                        <Run Text=" to launch the app. No Mac or Xcode is required." />
                                     </TextBlock>
                                 </StackPanel>
                             </Grid>
