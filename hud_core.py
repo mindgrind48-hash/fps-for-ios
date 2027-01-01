@@ -610,7 +610,8 @@ def check_environment():
         'label': 'usbmux 通信',
         'ok': uok,
         'detail': udetail,
-        'fix': None,
+        # If usbmux is unavailable on Windows, offer the Apple driver installer.
+        'fix': 'apple',
     })
 
     lok, ldetail = apple_support_state()
