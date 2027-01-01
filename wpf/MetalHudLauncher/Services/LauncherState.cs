@@ -22,7 +22,7 @@ public sealed class LauncherState : INotifyPropertyChanged
     private string _scale = "";
     private bool _killFirst = true;
     private string? _appsError;
-    private string _logText = "就绪。连接 iPad 后点击「刷新」。\n缺少组件？打开「运行环境」可逐项诊断并一键安装。";
+    private string _logText = "Ready. Connect your iPad and click “Refresh”.\nMissing components? Open “Environment” to diagnose and install them.";
     private bool _noticeOpen;
     private string _noticeTitle = "";
     private string _noticeMessage = "";
@@ -93,9 +93,9 @@ public sealed class LauncherState : INotifyPropertyChanged
     public string NoticeMessage { get => _noticeMessage; private set { if (_noticeMessage == value) return; _noticeMessage = value; OnPropertyChanged(); } }
     public InfoBarSeverity NoticeSeverity { get => _noticeSeverity; private set { if (_noticeSeverity == value) return; _noticeSeverity = value; OnPropertyChanged(); } }
 
-    public string DeviceName { get; private set; } = "正在检测设备…";
+    public string DeviceName { get; private set; } = "Detecting device…";
     public string DeviceDetail { get; private set; } = "";
-    public string StatusText { get; private set; } = "未连接";
+    public string StatusText { get; private set; } = "Not Connected";
     public string StatusKind { get; private set; } = "offline";
     public string TotalAppsText { get; private set; } = "—";
     public string GameCountText { get; private set; } = "—";
@@ -137,14 +137,14 @@ public sealed class LauncherState : INotifyPropertyChanged
         }
         else
         {
-            DeviceName = IsLoading ? "正在检测设备…" : "未检测到设备";
+            DeviceName = IsLoading ? "Detecting device…" : "No Device Detected";
             DeviceDetail = IsLoading
-                ? "正在通过 USB 探测…"
-                : "请插好数据线、解锁 iPad，并在弹窗中点「信任此电脑」";
+                ? "Checking for a device over USB…"
+                : "Connect the USB cable, unlock your iPad, and tap “Trust This Computer” when prompted.";
         }
 
         StatusKind = IsPreview ? "preview" : IsLoading ? "checking" : dev is not null ? "connected" : "offline";
-        StatusText = IsPreview ? "预览数据" : IsLoading ? "检测中" : dev is not null ? "已连接" : "未连接";
+        StatusText = IsPreview ? "Preview Data" : IsLoading ? "Checking" : dev is not null ? "Connected" : "Not Connected";
         TotalAppsText = dev is not null ? Apps.Count.ToString() : "—";
         GameCountText = dev is not null ? Apps.Count(a => a.Game).ToString() : "—";
         ConnectionText = dev is not null ? (string.IsNullOrWhiteSpace(dev.Connection) ? "USB" : dev.Connection) : "—";
@@ -166,7 +166,7 @@ public sealed class LauncherState : INotifyPropertyChanged
             OnPropertyChanged(nameof(SelectedApp));
             OnPropertyChanged(nameof(CanLaunch));
         }
-        CountText = Apps.Count > 0 ? $"显示 {FilteredApps.Count} / {Apps.Count}" : "";
+        CountText = Apps.Count > 0 ? $"Showing {FilteredApps.Count} / {Apps.Count}" : "";
         UpdateEmptyState();
         NotifyAll();
     }
@@ -182,33 +182,33 @@ public sealed class LauncherState : INotifyPropertyChanged
             if (!string.IsNullOrWhiteSpace(_appsError))
             {
                 EmptySymbol = SymbolRegular.ErrorCircle24;
-                EmptyTitle = "无法读取应用列表";
+                EmptyTitle = "Unable to Read App List";
                 EmptyBody = _appsError;
-                EmptyCtaText = "打开运行环境";
+                EmptyCtaText = "Open Environment";
                 EmptyCtaKind = "env";
                 HasEmptyCta = true;
             }
             else if (IsLoading)
             {
                 EmptySymbol = SymbolRegular.ArrowClockwise24;
-                EmptyTitle = "正在检测设备…";
-                EmptyBody = "正在通过 USB 探测 iPad 并读取已安装应用。";
+                EmptyTitle = "Detecting device…";
+                EmptyBody = "Checking for your iPad over USB and reading installed apps.";
             }
             else if (_device is null)
             {
                 EmptySymbol = SymbolRegular.Tablet24;
-                EmptyTitle = "未检测到 iPad";
-                EmptyBody = "请插好能传数据的数据线、解锁 iPad，并在弹窗中点「信任此电脑」，然后点击刷新。";
-                EmptyCtaText = "重新检测";
+                EmptyTitle = "No iPad Detected";
+                EmptyBody = "Connect a data-capable USB cable, unlock your iPad, tap “Trust This Computer” when prompted, then click Refresh.";
+                EmptyCtaText = "Check Again";
                 EmptyCtaKind = "refresh";
                 HasEmptyCta = true;
             }
             else
             {
                 EmptySymbol = SymbolRegular.Tablet24;
-                EmptyTitle = "没有读取到应用";
-                EmptyBody = "设备已连接，但没有返回已安装应用。可以刷新重试，或打开运行环境检查。";
-                EmptyCtaText = "重新检测";
+                EmptyTitle = "No Apps Found";
+                EmptyBody = "设备Connected，但没有返回已安装应用。可以刷新重试，或Open Environment检查。";
+                EmptyCtaText = "Check Again";
                 EmptyCtaKind = "refresh";
                 HasEmptyCta = true;
             }
@@ -217,9 +217,9 @@ public sealed class LauncherState : INotifyPropertyChanged
         {
             HasEmptyState = true;
             EmptySymbol = SymbolRegular.Search24;
-            EmptyTitle = "没有匹配的应用";
-            EmptyBody = "换个关键词，或取消「只看游戏」筛选。";
-            EmptyCtaText = "清除筛选";
+            EmptyTitle = "No Matching Apps";
+            EmptyBody = "Try another search term or turn off the “Games Only” filter.";
+            EmptyCtaText = "Clear Filters";
             EmptyCtaKind = "clear";
             HasEmptyCta = true;
         }
@@ -266,12 +266,12 @@ public sealed class LauncherState : INotifyPropertyChanged
                 ? backendError
                 : !string.IsNullOrWhiteSpace(res.Stderr)
                     ? res.Stderr.Trim()
-                    : "无法调用 Python 后端。请确认已安装 Python 并运行 pip install -r requirements.txt。";
-            AppendLog("[错误] " + _appsError);
+                    : "Could not call the Python backend. Make sure Python is installed, then run pip install -r requirements.txt.";
+            AppendLog("[Error] " + _appsError);
             IsLoading = false;
             UpdateDerived();
             ApplyFilter();
-            RaiseToast("刷新失败", "无法读取设备状态，请查看活动日志。", false);
+            RaiseToast("Refresh Failed", "Could not read the device status. Check the activity log.", false);
             return;
         }
 
@@ -283,17 +283,17 @@ public sealed class LauncherState : INotifyPropertyChanged
         catch (Exception ex)
         {
             dto = null;
-            AppendLog("[错误] 无法解析后端结果：" + ex.Message);
+            AppendLog("[Error] Could not parse backend response: " + ex.Message);
         }
         if (dto is null)
         {
             _device = null;
             Apps.Clear();
-            _appsError = "后端返回了无法解析的数据，请查看活动日志。";
+            _appsError = "The backend returned invalid data. Check the activity log.";
             IsLoading = false;
             UpdateDerived();
             ApplyFilter();
-            RaiseToast("刷新失败", _appsError, false);
+            RaiseToast("Refresh Failed", _appsError, false);
             return;
         }
 
@@ -302,7 +302,7 @@ public sealed class LauncherState : INotifyPropertyChanged
         _appsError = dto.AppsError;
         if (!string.IsNullOrWhiteSpace(dto.Error))
         {
-            AppendLog("[错误] " + dto.Error);
+            AppendLog("[Error] " + dto.Error);
         }
         Apps.Clear();
         foreach (var app in dto.Apps ?? new List<AppInfo>())
@@ -346,7 +346,7 @@ public sealed class LauncherState : INotifyPropertyChanged
 
     public void ClearLog()
     {
-        LogText = "日志已清空。\n";
+        LogText = "Log cleared.\n";
     }
 
     public async Task LaunchAsync(AppInfo app)
@@ -391,17 +391,17 @@ public sealed class LauncherState : INotifyPropertyChanged
         }
         if (!ok && string.IsNullOrWhiteSpace(message))
         {
-            message = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "启动失败，请查看活动日志。";
+            message = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "Launch failed. Check the activity log.";
         }
         if (!string.IsNullOrWhiteSpace(res.Stderr) && res.Ok)
         {
-            AppendLog("[错误] " + res.Stderr.Trim());
+            AppendLog("[Error] " + res.Stderr.Trim());
         }
 
         IsLaunching = false;
-        NoticeTitle = ok ? $"已启动 {app.Name}" : "启动失败";
+        NoticeTitle = ok ? $"Launched {app.Name}" : "Launch Failed";
         NoticeMessage = ok
-            ? (InjectHud ? "现在看 iPad 屏幕右上角，应出现 FPS 面板。" : "本次未注入 HUD，作为对照组启动。")
+            ? (InjectHud ? "Check the upper-right corner of your iPad screen for the FPS HUD." : "The app was launched without the HUD for comparison.")
             : message.Replace("\n", " ");
         NoticeSeverity = ok ? InfoBarSeverity.Success : InfoBarSeverity.Error;
         NoticeOpen = true;
@@ -424,7 +424,7 @@ public sealed class LauncherState : INotifyPropertyChanged
         }
         if (!res.Ok || res.Result is null)
         {
-            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "检查失败";
+            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "Check Failed";
             return new EnvironmentCheckResult(new List<EnvItem>(), err);
         }
         CheckDto? dto;
@@ -438,7 +438,7 @@ public sealed class LauncherState : INotifyPropertyChanged
         }
         if (dto is null || !dto.Ok)
         {
-            return new EnvironmentCheckResult(new List<EnvItem>(), dto?.Error ?? "检查失败");
+            return new EnvironmentCheckResult(new List<EnvItem>(), dto?.Error ?? "Check Failed");
         }
         return new EnvironmentCheckResult(dto.Items ?? new List<EnvItem>(), null);
     }
@@ -456,13 +456,13 @@ public sealed class LauncherState : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            log("[错误] " + ex.Message);
+            log("[Error] " + ex.Message);
             return false;
         }
         if (!res.Ok || res.Result is null)
         {
-            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "安装任务失败";
-            log("[错误] " + err);
+            var err = !string.IsNullOrWhiteSpace(res.Stderr) ? res.Stderr.Trim() : "Installation failed";
+            log("[Error] " + err);
             return false;
         }
         try
@@ -470,14 +470,14 @@ public sealed class LauncherState : INotifyPropertyChanged
             var dto = res.Result.Value.Deserialize<InstallDto>(JsonOptions);
             if (dto is null || !dto.Ok)
             {
-                log("[错误] " + (dto?.Error ?? "安装任务失败"));
+                log("[Error] " + (dto?.Error ?? "Installation failed"));
                 return false;
             }
             return true;
         }
         catch (Exception ex)
         {
-            log("[错误] 无法解析安装结果：" + ex.Message);
+            log("[Error] Could not parse installation result: " + ex.Message);
             return false;
         }
     }
@@ -491,12 +491,12 @@ public sealed class LauncherState : INotifyPropertyChanged
                      && (!r.TryGetProperty("ok", out var okProp) || okProp.ValueKind == JsonValueKind.True);
             if (!ok)
             {
-                RaiseToast("无法打开链接", "请检查默认浏览器与网络后重试。", false);
+                RaiseToast("Could Not Open Link", "Check your default browser and internet connection, then try again.", false);
             }
         }
         catch (Exception ex)
         {
-            RaiseToast("无法打开链接", ex.Message, false);
+            RaiseToast("Could Not Open Link", ex.Message, false);
         }
     }
 
