@@ -207,7 +207,7 @@ public sealed class LauncherState : INotifyPropertyChanged
             {
                 EmptySymbol = SymbolRegular.Tablet24;
                 EmptyTitle = "No Apps Found";
-                EmptyBody = "设备Connected，但没有返回已安装应用。可以刷新重试，或Open Environment检查。";
+                EmptyBody = "The device is connected, but no installed apps were returned. Refresh to try again, or open Environment to check your setup.";
                 EmptyCtaText = "Check Again";
                 EmptyCtaKind = "refresh";
                 HasEmptyCta = true;
