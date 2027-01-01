@@ -41,14 +41,14 @@ public partial class EnvironmentDialogContent : UserControl
         InstallAllButton.IsEnabled = !busy;
         CloseButton.IsEnabled = !_installing;
         BusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        InstallAllButton.Content = _installing ? "正在安装…" : "一键安装全部依赖";
+        InstallAllButton.Content = _installing ? "Installing…" : "Install All Dependencies";
     }
 
     private void UpdateSummary(string? error)
     {
         if (error is not null)
         {
-            SummaryBadge.Content = "检查失败";
+            SummaryBadge.Content = "Check Failed";
             SummaryBadge.Appearance = ControlAppearance.Danger;
             StatusText.Text = error;
             StatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
@@ -56,25 +56,25 @@ public partial class EnvironmentDialogContent : UserControl
         }
         if (_items.Count == 0)
         {
-            SummaryBadge.Content = _checking ? "正在检查…" : "尚未检查";
+            SummaryBadge.Content = _checking ? "Checking…" : "Not Checked";
             SummaryBadge.Appearance = ControlAppearance.Secondary;
-            StatusText.Text = _checking ? "正在检查…" : "尚未开始检查。";
+            StatusText.Text = _checking ? "Checking…" : "No checks have run yet.";
             StatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             return;
         }
         var pending = _items.Where(i => i.Ok != true).ToList();
         if (pending.Count == 0)
         {
-            SummaryBadge.Content = "全部就绪";
+            SummaryBadge.Content = "All Set";
             SummaryBadge.Appearance = ControlAppearance.Success;
-            StatusText.Text = "全部就绪，可以用了。";
+            StatusText.Text = "All Set，可以用了。";
             StatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorSuccessBrush");
         }
         else
         {
-            SummaryBadge.Content = $"缺 {pending.Count} 项";
+            SummaryBadge.Content = $"{pending.Count} Missing";
             SummaryBadge.Appearance = ControlAppearance.Caution;
-            StatusText.Text = $"还差 {pending.Count} 项：{string.Join("、", pending.Select(i => i.Label))}";
+            StatusText.Text = $"{pending.Count} item(s) still need attention: {string.Join("、", pending.Select(i => i.Label))}";
             StatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
         }
     }
@@ -84,11 +84,11 @@ public partial class EnvironmentDialogContent : UserControl
         if (_checking || _installing) return;
         _checking = true;
         SetBusy();
-        SummaryBadge.Content = "正在检查…";
+        SummaryBadge.Content = "Checking…";
         SummaryBadge.Appearance = ControlAppearance.Secondary;
-        StatusText.Text = "正在检查…";
+        StatusText.Text = "Checking…";
         StatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        AppendLog("开始检查运行环境…");
+        AppendLog("Checking the environment…");
         var result = await _state.CheckEnvironmentAsync(
             line => Dispatcher.BeginInvoke(new Action(() => AppendLog(line))));
         _items.Clear();
@@ -99,7 +99,7 @@ public partial class EnvironmentDialogContent : UserControl
         UpdateSummary(result.Error);
         if (result.Error is not null)
         {
-            AppendLog("[错误] " + result.Error);
+            AppendLog("[Error] " + result.Error);
         }
     }
 
@@ -174,21 +174,21 @@ public partial class EnvironmentDialogContent : UserControl
             switch (fix)
             {
                 case "browser_apple":
-                    actions.Children.Add(ActionButton("去下载", SymbolRegular.ArrowDownload24, false,
+                    actions.Children.Add(ActionButton("Download", SymbolRegular.ArrowDownload24, false,
                         () => _state.OpenUrlAsync("apple")));
                     break;
                 case "browser_python":
-                    actions.Children.Add(ActionButton("去下载", SymbolRegular.ArrowDownload24, false,
+                    actions.Children.Add(ActionButton("Download", SymbolRegular.ArrowDownload24, false,
                         () => _state.OpenUrlAsync("python")));
                     break;
                 case "apple":
-                    actions.Children.Add(ActionButton("安装", SymbolRegular.ArrowDownload24, false,
+                    actions.Children.Add(ActionButton("Install", SymbolRegular.ArrowDownload24, false,
                         () => StartInstallAsync("apple")));
-                    actions.Children.Add(ActionButton("去下载", SymbolRegular.Open24, false,
+                    actions.Children.Add(ActionButton("Download", SymbolRegular.Open24, false,
                         () => _state.OpenUrlAsync("apple")));
                     break;
                 default:
-                    actions.Children.Add(ActionButton(fix == "pip" ? "查看" : "安装",
+                    actions.Children.Add(ActionButton(fix == "pip" ? "View" : "Install",
                         SymbolRegular.ArrowDownload24, false, () => StartInstallAsync(fix)));
                     break;
             }
