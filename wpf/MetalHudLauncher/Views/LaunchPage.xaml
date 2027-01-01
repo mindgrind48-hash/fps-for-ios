@@ -5,7 +5,7 @@
     xmlns:controls="clr-namespace:MetalHudLauncher.Controls"
     xmlns:local="clr-namespace:MetalHudLauncher"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    Title="启动"
+    Title="Launch"
     Background="Transparent"
     FontFamily="Segoe UI Variable Text, Segoe UI"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}">
@@ -22,7 +22,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!--  页头  -->
+        <!-- Page header -->
         <Grid Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock
@@ -55,7 +55,7 @@
             </StackPanel>
         </Grid>
 
-        <!--  设备状态  -->
+        <!-- Device status -->
         <Border
             Grid.Row="1"
             Margin="0,0,0,10"
@@ -106,7 +106,7 @@
             </Grid>
         </Border>
 
-        <!--  搜索与筛选  -->
+        <!-- Search and filters -->
         <Grid Grid.Row="2" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -137,7 +137,7 @@
                 Text="{Binding CountText}" />
         </Grid>
 
-        <!--  启动结果提示  -->
+        <!-- Launch result notice -->
         <ui:InfoBar
             x:Name="NoticeBar"
             Grid.Row="3"
@@ -148,7 +148,7 @@
             Severity="{Binding NoticeSeverity}"
             Title="{Binding NoticeTitle}" />
 
-        <!--  App列表  -->
+        <!-- App list -->
         <Border
             Grid.Row="4"
             Margin="0,0,0,10"
@@ -303,7 +303,7 @@
                     </ui:ListView.ItemTemplate>
                 </ui:ListView>
 
-                <!--  空态  -->
+                <!-- Empty state -->
                 <Grid
                     Grid.Row="1"
                     Background="{DynamicResource CardBackground}"
@@ -351,7 +351,7 @@
             </Grid>
         </Border>
 
-        <!--  启动参数与日志  -->
+        <!-- Launch options and log -->
         <Border
             Grid.Row="5"
             Padding="12,11,12,9"
