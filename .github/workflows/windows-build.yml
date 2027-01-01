@@ -1,0 +1,61 @@
+name: Windows EXE Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Test and publish Windows x64 launcher
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python backend dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run Python self-tests
+        shell: pwsh
+        run: |
+          python selftest.py
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish self-contained Windows x64 application
+        shell: pwsh
+        run: dotnet publish .\wpf\MetalHudLauncher\MetalHudLauncher.csproj --configuration Release --runtime win-x64 --self-contained true --output .\publish -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+
+      - name: Package Python backend and first-run helper
+        shell: pwsh
+        run: |
+          Copy-Item hud_bridge.py,hud_core.py,demo_data.py,requirements.txt,START_HERE.bat,LICENSE,README.md .\publish\
+          if (-not (Test-Path .\publish\MetalHudLauncher.exe)) {
+            throw "Publish did not produce MetalHudLauncher.exe"
+          }
+          Compress-Archive -Path .\publish\* -DestinationPath .\MetalHUD-Launcher-Windows-x64.zip -Force
+
+      - name: Upload Windows launcher ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetalHUD-Launcher-Windows-x64
+          path: .\MetalHUD-Launcher-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
