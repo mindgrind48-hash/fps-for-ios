@@ -29,12 +29,12 @@
                     FontFamily="Segoe UI Variable Display, Segoe UI"
                     FontSize="26"
                     FontWeight="SemiBold"
-                    Text="启动应用" />
+                    Text="Launch App" />
                 <TextBlock
                     Margin="0,3,0,0"
                     FontSize="12.5"
                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                    Text="选择已安装的应用，以 Metal HUD 启动并实时查看帧率。" />
+                    Text="Select an installed app, launch it with the Metal HUD, and monitor its frame rate." />
             </StackPanel>
             <StackPanel
                 HorizontalAlignment="Right"
@@ -49,7 +49,7 @@
                 <ui:Button
                     Appearance="Secondary"
                     Click="Refresh_Click"
-                    Content="刷新"
+                    Content="Refresh"
                     Icon="{ui:SymbolIcon ArrowClockwise24}"
                     IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolToVis}}" />
             </StackPanel>
@@ -121,13 +121,13 @@
                 HorizontalAlignment="Stretch"
                 ClearButtonEnabled="True"
                 Icon="{ui:SymbolIcon Search24}"
-                PlaceholderText="搜索应用名称或 Bundle ID"
+                PlaceholderText="Search by app name or bundle ID"
                 Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
             <CheckBox
                 Grid.Column="1"
                 Margin="0,0,14,0"
                 VerticalAlignment="Center"
-                Content="只看游戏"
+                Content="Games Only"
                 IsChecked="{Binding OnlyGames, Mode=TwoWay}" />
             <TextBlock
                 Grid.Column="2"
@@ -148,7 +148,7 @@
             Severity="{Binding NoticeSeverity}"
             Title="{Binding NoticeTitle}" />
 
-        <!--  应用列表  -->
+        <!--  App列表  -->
         <Border
             Grid.Row="4"
             Margin="0,0,0,10"
@@ -182,7 +182,7 @@
                             FontSize="12"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="应用" />
+                            Text="App" />
                         <TextBlock
                             Grid.Column="1"
                             FontSize="12"
@@ -194,13 +194,13 @@
                             FontSize="12"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="类型" />
+                            Text="Type" />
                         <TextBlock
                             Grid.Column="3"
                             FontSize="12"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="版本" />
+                            Text="Version" />
                     </Grid>
                 </Border>
 
@@ -376,7 +376,7 @@
                         <ui:ToggleSwitch
                             Margin="0,0,10,0"
                             VerticalAlignment="Center"
-                            Content="注入 Metal HUD"
+                            Content="Enable Metal HUD"
                             IsChecked="{Binding InjectHud, Mode=TwoWay}" />
                         <Border
                             Width="1"
@@ -389,17 +389,17 @@
                             VerticalAlignment="Center"
                             FontSize="12"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="缩放" />
+                            Text="Scale" />
                         <ui:TextBox
                             Width="78"
                             Margin="0,0,12,0"
                             VerticalAlignment="Center"
-                            PlaceholderText="默认"
+                            PlaceholderText="Default"
                             Text="{Binding Scale, UpdateSourceTrigger=PropertyChanged}"
                             TextAlignment="Center" />
                         <CheckBox
                             VerticalAlignment="Center"
-                            Content="先结束旧实例"
+                            Content="Close Existing App First"
                             IsChecked="{Binding KillFirst, Mode=TwoWay}" />
                     </WrapPanel>
                     <StackPanel
@@ -418,7 +418,7 @@
                             Padding="18,7"
                             Appearance="Primary"
                             Click="Launch_Click"
-                            Content="启动并显示 Metal HUD"
+                            Content="Launch with Metal HUD"
                             FontWeight="SemiBold"
                             Icon="{ui:SymbolIcon Play24}"
                             IsEnabled="{Binding CanLaunch}" />
@@ -444,13 +444,13 @@
                                 FontSize="11"
                                 FontWeight="SemiBold"
                                 Foreground="#ADADAD"
-                                Text="活动日志" />
+                                Text="Activity Log" />
                             <ui:Button
                                 HorizontalAlignment="Right"
                                 Padding="6,1"
                                 Appearance="Transparent"
                                 Click="ClearLog_Click"
-                                Content="清空"
+                                Content="Clear"
                                 FontSize="11"
                                 Foreground="#C8C8C8" />
                         </Grid>
