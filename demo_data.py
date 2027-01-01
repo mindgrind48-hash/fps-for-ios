@@ -1,7 +1,7 @@
-"""demo_data.py — 界面预览用的示例数据。
+"""demo_data.py — Sample data used by the interface preview.
 
-只在 `hud_gui.pyw --preview` / `HUD_GUI_PREVIEW=1` 时使用，
-不会影响真实设备探测、应用读取和启动流程；预览界面会明确标注。
+Used only in preview mode.
+This does not affect real device detection, app listing, or launch behavior. The UI clearly labels preview data.
 """
 
 

@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""hud_core.py — iPad Metal HUD 的核心逻辑
+"""hud_core.py — Core logic for the iPad Metal Performance HUD
 
-被 hud.py（命令行）和 hud_gui.pyw（图形界面）共用，本身不打印任何东西。
+Shared by hud.py (CLI) and the desktop UI. This module does not print directly.
 
-原理
-  iPadOS 设置里的 Developer -> Show Graphics HUD 开关，只对带
-  get-task-allow entitlement 的进程生效（Xcode 调试构建 / 自签应用）。
-  App Store 应用没有这个 entitlement，所以那个开关对它们无效。
+How it works
+  The Developer > Show Graphics HUD toggle in iPadOS Settings only works for processes with the
+  get-task-allow entitlement (Xcode debug builds or self-signed apps).
+  App Store apps do not have this entitlement, so that Settings toggle does not affect them.
 
-  但 Metal 运行时在进程启动时读取环境变量 MTL_HUD_ENABLED，
-  这是进程级的，不检查应用签名，因此对 App Store 应用同样有效。
-  用 USB 走 developer dvt launch --env 把它注入进去即可。
+  The Metal runtime reads the MTL_HUD_ENABLED environment variable when a process starts.
+  This variable is process-specific and does not check the app signature, so it also works with App Store apps.
+  Pass it at launch over USB using the developer dvt launch --env command.
 
-  这在 macOS 上是 devicectl device process launch -e，
-  但 devicectl 只有 Mac 有 —— 这就是纯 Windows 方案少有人提的原因。
+  On macOS, the equivalent command is devicectl device process launch -e.
+  However, devicectl is only available on Mac, which is why pure-Windows solutions are uncommon.
 
-文件后半段是依赖自检与安装，供界面的「依赖检查 / 一键安装」用。
+The second half of this file handles dependency checks and installation for the desktop UI.
 """
 
 import json
@@ -28,23 +28,23 @@ __all__ = [
     'HudError', 'list_devices', 'probe_device', 'fetch_apps', 'launch',
     'DEFAULT_DEVICE_OPTS', 'classify_game', 'mount_ddi', 'build_env',
     'kill_app',
-    # 依赖自检与安装
+    # Dependency checks and installation
     'REQUIRED_PACKAGE', 'APPLE_DOWNLOAD_URL', 'PYTHON_DOWNLOAD_URL',
     'check_environment', 'pip_install', 'install_apple_support', 'open_url',
     'package_version', 'python_info', 'pip_version', 'winget_state',
     'apple_support_state', 'usbmux_state',
 ]
 
-# ---------------------------------------------------------------- 子进程
+# ---------------------------------------------------------------- Subprocesses
 
 DEFAULT_DEVICE_OPTS = ('--userspace',)
 
-# 防止 pythonw 下每次调用都闪一个黑窗
+# Prevent a console window from flashing for each call when running under pythonw
 _CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
 
 
 def _base_python():
-    """图形界面用 pythonw 启动时，子进程仍走 python.exe，避免管道异常。"""
+    """When the GUI is started with pythonw, run child processes with python.exe to avoid pipe issues."""
     exe = sys.executable
     folder, name = os.path.split(exe)
     if name.lower() in ('pythonw.exe', 'pythonw'):
@@ -59,15 +59,15 @@ _PMD3 = [PY, '-m', 'pymobiledevice3']
 
 
 class HudError(Exception):
-    """给界面直接显示的、带人话描述的错误。"""
+    """An error with a user-friendly message that can be displayed directly in the UI."""
 
 
 def _run(args, timeout=240, _allow_fallback=True):
-    """跑子进程，返回 (returncode, stdout, stderr)。
+    """Run a subprocess and return (returncode, stdout, stderr).
 
-    优先用管道抓输出。某些受限环境（无控制台的 pythonw、
-    或禁止子进程打开匿名管道的沙箱）会拒绝管道，此时自动退回到
-    临时文件重定向 —— 这条路子进程写的是普通文件，不受管道限制。
+    Prefer capturing output through pipes. Some restricted environments (pythonw without a console,
+    or sandboxes that block anonymous pipes for child processes) reject pipes. In that case, fall back
+    to temporary-file redirection. Child processes can write to ordinary files without pipe restrictions.
     """
     try:
         p = subprocess.run(
@@ -87,7 +87,7 @@ def _run(args, timeout=240, _allow_fallback=True):
 
 
 def _run_via_files(args, timeout):
-    """管道不Available时的退路：把 stdout/stderr 重定向到临时文件。"""
+    """Fallback for environments where pipes are unavailable: redirect stdout and stderr to temporary files."""
     import tempfile
 
     out_path = err_path = None
@@ -121,13 +121,13 @@ def _run_via_files(args, timeout):
 
 
 def _run_stream(args, timeout=1800, log=None, poll=0.4):
-    """跑子进程，边跑边把新增输出喂给 log 回调。
+    """Run a subprocess and stream newly written output to the log callback.
 
-    安装类命令（pip / winget）要跑几分钟，只给个转圈没法判断卡在哪，
-    所以这里要实时输出。同样不走管道：子进程写普通文件，我们轮询读，
-    这样在 pythonw 和受限沙箱里都不会被管道限制卡住。
+    Installation commands (pip / winget) can take several minutes. A spinner alone does not show where it is stuck,
+    so this function streams output in real time. It also avoids pipes: the child process writes to a regular file,
+    which is polled so pythonw and restricted sandboxes do not get blocked by pipe limitations.
 
-    返回 (returncode, 全部输出文本)。124 表示超时。
+    Return (returncode, complete output text). Exit code 124 indicates a timeout.
     """
     import tempfile
 
@@ -190,13 +190,13 @@ def _run_stream(args, timeout=1800, log=None, poll=0.4):
 
 
 def _tail(text, n=10):
-    """取输出的最后 n 行非空内容，用来当错误摘要。"""
+    """Return the last n non-empty output lines as an error summary."""
     lines = [l for l in (text or '').splitlines() if l.strip()]
     return '\n'.join(lines[-n:])
 
 
 def _load_json(txt):
-    """pymobiledevice3 偶尔会在 JSON 前后带日志行，这里容错解析。"""
+    """pymobiledevice3 sometimes writes log lines before or after JSON. Parse the JSON defensively."""
     txt = (txt or '').strip()
     if not txt:
         raise ValueError('Output was empty.')
@@ -215,11 +215,11 @@ def _load_json(txt):
     raise ValueError('No JSON data was found.')
 
 
-# ---------------------------------------------------------------- 设备
+# ---------------------------------------------------------------- Device
 
 
 def list_devices():
-    """返回 USB 上的设备列表（可能为空）。"""
+    """Return the list of USB-connected devices (possibly empty)."""
     rc, out, err = _run(_PMD3 + ['usbmux', 'list'], 60)
     try:
         data = _load_json(out)
@@ -231,7 +231,7 @@ def list_devices():
 
 
 def probe_device():
-    """返回第一台 USB 设备的信息 dict；没有设备时返回 None。"""
+    """Return information about the first USB device, or None if no device is connected."""
     devs = list_devices()
     if not devs:
         return None
@@ -246,11 +246,11 @@ def probe_device():
     }
 
 
-# ---------------------------------------------------------------- 应用
+# ---------------------------------------------------------------- Apps
 
-# 已知的游戏 / 图形类 bundle id 片段。App Store 应用无法离线读取
-# 二进制来确认是否链接了 Metal.framework，这里用发行商前缀做启发式判断，
-# 界面上明确标注为“疑似”，不假装是精确检测。
+# Known game/graphics-related bundle ID fragments. App Store app binaries cannot be inspected offline
+# to confirm whether they link Metal.framework, so publisher prefixes are used as a heuristic.
+# The UI labels these as potential games; this is not an exact detection.
 _GAME_ID_HINTS = (
     'mojang', 'gameloft', 'rockstar', 'rockstrgames', 'epicgames',
     'activision', 'ubisoft', 'supercell', 'roblox', 'innersloth', 'ustwo',
@@ -263,7 +263,7 @@ _GAME_ID_HINTS = (
     'archosaur', 'yoozoo', 'hypergryph', 'shootergame',
     'tencent.ig', 'tencent.tmgp', 'tencent.qqgame',
     'king.com', 'ea.gp', 'ea.', '2k.', 'igg.',
-    # 国内发行商 / 具体游戏
+    # Additional publisher prefixes and game identifiers
     'netease.mc', 'netease.games', 'netease.moba', 'netease.onmyoji',
     'netease.identity', 'netease.reg', 'netease.tom',
     'pwrd.', 'tmgp.', 'smoba', 'xiaoheihe.game',
@@ -279,7 +279,7 @@ _GAME_NAME_HINTS = (
 
 
 def classify_game(bundle_id, display_name):
-    """粗略判断是不是游戏类应用（疑似用 Metal 渲染）。"""
+    """Heuristically classify whether an app is a game (and may use Metal rendering)."""
     bid = (bundle_id or '').lower()
     name = (display_name or '').lower()
     for h in _GAME_ID_HINTS:
@@ -292,10 +292,10 @@ def classify_game(bundle_id, display_name):
 
 
 def fetch_apps(device_opts=DEFAULT_DEVICE_OPTS):
-    """列出设备上用户安装的应用。
+    """List user-installed apps on the connected device.
 
-    返回 [{'bid','name','version','game','path'}, ...]，按名称排序。
-    失败时抛 HudError。
+    Return [{'bid','name','version','game','path'}, ...], sorted by display name.
+    Raise HudError if the operation fails.
     """
     rc, out, err = _run(
         _PMD3 + ['developer', 'dvt', 'applist'] + list(device_opts), 300)
@@ -306,7 +306,7 @@ def fetch_apps(device_opts=DEFAULT_DEVICE_OPTS):
         if 'not connected' in detail.lower():
             raise HudError('Device not connected. Connect the USB cable and unlock your iPad, '
                            'and tap “Trust This Computer” when prompted.')
-        raise HudError('Could not read the app list.\n%s' % (detail or '无输出'))
+        raise HudError('Could not read the app list.\n%s' % (detail or 'no output'))
 
     try:
         data = _load_json(txt)
@@ -332,11 +332,11 @@ def fetch_apps(device_opts=DEFAULT_DEVICE_OPTS):
     return sorted(seen.values(), key=lambda x: x['name'].lower())
 
 
-# ---------------------------------------------------------------- 启动
+# ---------------------------------------------------------------- Launch
 
 
 def build_env(inject=True, scale=None, align=None):
-    """构造要注入的环境变量列表。"""
+    """Build the list of environment variables to pass to the app."""
     if not inject:
         return []
     envs = ['MTL_HUD_ENABLED=1']
@@ -348,7 +348,7 @@ def build_env(inject=True, scale=None, align=None):
 
 
 def kill_app(bundle_id, device_opts=DEFAULT_DEVICE_OPTS):
-    """结束已在运行的实例，忽略失败（本来就没在跑也会报错）。"""
+    """Stop an existing app instance. Ignore errors because the app may not already be running."""
     try:
         _run(_PMD3 + ['developer', 'dvt', 'kill'] + list(device_opts) + [bundle_id],
              120)
@@ -358,9 +358,9 @@ def kill_app(bundle_id, device_opts=DEFAULT_DEVICE_OPTS):
 
 def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
            device_opts=DEFAULT_DEVICE_OPTS, log=None):
-    """带 Metal HUD 启动应用。
+    """Launch an app with the Metal HUD enabled.
 
-    返回 (ok: bool, message: str)。log 是可选的单参数回调，用于逐步报进度。
+    Return (ok: bool, message: str). The optional single-argument log callback reports progress.
     """
     def say(msg):
         if log:
@@ -382,7 +382,7 @@ def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
         cmd += ['--env', e]
     cmd += [bundle_id]
 
-    say('Enabling HUD environment: %s' % ('、'.join(envs) if envs else '(无)'))
+    say('Enabling HUD environment: %s' % (', '.join(envs) if envs else '(none)'))
     rc, out, err = _run(cmd, 300)
 
     msg = (out or '').strip() or (err or '').strip()
@@ -401,14 +401,14 @@ def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
         else:
             hint = ('Launch failed. Some games have anti-debugging protection and may refuse developer-service launches. '
                     'This tool cannot launch those apps.')
-        return False, '%s\n\n%s' % (msg or '(无输出)', hint)
+        return False, '%s\n\n%s' % (msg or '(no output)', hint)
 
     say('Launched: %s' % msg)
     return True, msg
 
 
 def mount_ddi(device_opts=DEFAULT_DEVICE_OPTS):
-    """挂载开发者磁盘镜像（applist 报服务错误时用）。"""
+    """Mount the developer disk image (use this if applist reports a service error)."""
     rc, out, err = _run(_PMD3 + ['mounter', 'auto-mount'], 600)
     return rc == 0, ((out or '').strip() or (err or '').strip())[:400]
 
@@ -418,16 +418,16 @@ def mount_ddi(device_opts=DEFAULT_DEVICE_OPTS):
 # ================================================================
 
 REQUIRED_PACKAGE = 'pymobiledevice3'
-APPLE_DOWNLOAD_URL = 'https://support.apple.com/zh-cn/106372'
+APPLE_DOWNLOAD_URL = 'https://support.apple.com/en-us/106372'
 PYTHON_DOWNLOAD_URL = 'https://www.python.org/downloads/windows/'
 
-# winget 里可能提供 Apple 设备支持的包 id，按优先级排列。
-# 不硬编码假设哪个存在，运行时先 search 确认再用。
+# Possible winget package IDs for Apple device support, ordered by preference.
+# Search at runtime to confirm a package exists instead of assuming a fixed package ID.
 _APPLE_WINGET_IDS = ('Apple.AppleDevices', 'Apple.iTunes')
 
 
 def python_info():
-    """当前解释器信息。"""
+    """Return information about the current Python interpreter."""
     return {
         'version': '%d.%d.%d' % sys.version_info[:3],
         'exe': PY,
@@ -436,9 +436,9 @@ def python_info():
 
 
 def package_version(name):
-    """已安装则返回版本号，否则 None。
+    """Return the installed version, or None if the package is not installed.
 
-    走 importlib.metadata，在当前进程里直接查，不启子进程，很快。
+    Use importlib.metadata in the current process. This is fast and does not start a subprocess.
     """
     try:
         from importlib.metadata import version as _v
@@ -448,7 +448,7 @@ def package_version(name):
 
 
 def pip_version():
-    """返回 pip 版本行；不Available返回 None。"""
+    """Return the pip version line, or None if pip is unavailable."""
     try:
         rc, out, err = _run([PY, '-m', 'pip', '--version'], 90)
     except HudError:
@@ -460,7 +460,7 @@ def pip_version():
 
 
 def _apple_support_dirs():
-    """磁盘上 Apple Mobile Device Support组件的可能位置。"""
+    """Return possible on-disk locations of Apple Mobile Device Support."""
     pf = os.environ.get('ProgramFiles') or r'C:\Program Files'
     pf86 = os.environ.get('ProgramFiles(x86)') or r'C:\Program Files (x86)'
     cands = [
@@ -474,7 +474,7 @@ def _apple_support_dirs():
 
 
 def _apple_services():
-    """注册表里 Apple 移动设备相关的服务名。"""
+    """Return Apple mobile-device-related service names from the Windows registry."""
     names = []
     try:
         import winreg
@@ -506,21 +506,21 @@ def _apple_services():
 
 
 def apple_support_state():
-    """本地探测 Apple Mobile Device Support组件。返回 (ok, detail)。只读，不联网。"""
+    """Check locally for Apple Mobile Device Support. Return (ok, detail); this does not access the network."""
     dirs = _apple_support_dirs()
     svcs = _apple_services()
     if dirs:
         return True, 'Installed (%s)' % dirs[0]
     if svcs:
-        return True, 'Installed (service: %s)' % '、'.join(svcs[:2])
+        return True, 'Installed (service: %s)' % ', '.join(svcs[:2])
     return False, 'Apple Mobile Device Support was not detected.'
 
 
 def usbmux_state():
-    """能不能真的和 usbmux 说上话。返回 (ok, detail, devices)。
+    """Check whether usbmux communication actually works. Return (ok, detail, devices).
 
-    这一项比查文件更有说服力：驱动装没装，试一次就知道。
-    需要 pymobiledevice3 已安装，否则返回 False。
+    This is more reliable than checking for files: it tests whether the driver actually works.
+    Requires pymobiledevice3 to be installed; otherwise returns False.
     """
     try:
         rc, out, err = _run(_PMD3 + ['usbmux', 'list'], 90)
@@ -540,19 +540,19 @@ def usbmux_state():
 
 
 def winget_state():
-    """winget 是否Available。返回 (ok, 版本行或原因)。"""
+    """Check whether winget is available. Return (ok, version line or reason)."""
     try:
         rc, out, err = _run(['winget', '--version'], 90)
     except HudError:
         return False, 'winget was not found. Install “App Installer” from the Microsoft Store.'
     if rc != 0:
-        # Windows 退出码有时以无符号 32 位回来，有时是有符号，
-        # 统一掩到 32 位再比，两种写法都能认出 0x8A150001。
+        # # Windows exit codes may be returned as unsigned or signed 32-bit values.
+        # # Mask to 32 bits before comparison so both representations of 0x8A150001 are recognized.
         rc_u = rc & 0xFFFFFFFF
         msg = ' '.join(((err or out) or '').split())[:160]
-        # 0x8A150001 = APPINSTALLER_CLI_ERROR_INTERNAL_ERROR。
-        # 在非交互会话（服务、被沙箱包裹的父进程）里跑 winget 很常见，
-        # 用户双击启动时一般不会遇到。
+        # # 0x8A150001 = APPINSTALLER_CLI_ERROR_INTERNAL_ERROR.
+        # # winget often fails in non-interactive sessions (services or sandboxed parent processes).
+        # # Users usually do not encounter this when launching the app by double-clicking it.
         if rc_u == 0x8A150001 or '8a150001' in msg.lower():
             return False, ('winget cannot run in this session (0x8A150001). '
                            'Launching this app by double-clicking it usually works.')
@@ -562,13 +562,13 @@ def winget_state():
 
 
 def check_environment():
-    """跑一遍完整自检，返回检查项列表。
+    """Run the complete environment check and return a list of results.
 
-    每项是一个 dict：
-      key     稳定标识
-      label   显示名
-      ok      True / False / None（None = 前置缺失，本项没测）
-      detail  一句话说明
+    Each item is a dictionary:
+      key     stable identifier
+      label   display name
+      ok      True / False / None (None = prerequisite missing; this item was not tested)
+      detail  short explanation
       fix     None / 'pip' / 'pymobiledevice3' / 'apple' / 'browser_apple'
               / 'browser_python'
     """
@@ -588,7 +588,7 @@ def check_environment():
         'key': 'pip',
         'label': 'pip',
         'ok': bool(pipv),
-        'detail': pipv or '不Available，建议重装 Python 并勾选 pip',
+        'detail': pipv or 'Unavailable. Reinstall Python and make sure pip is selected.',
         'fix': None if pipv else 'pip',
     })
 
@@ -617,7 +617,7 @@ def check_environment():
     lok, ldetail = apple_support_state()
     if uok:
         # 实测能通，比查文件可靠，就算本地没找到痕迹也判为就绪
-        aok, adetail = True, '%s（usbmux 实测Available）' % ldetail
+        aok, adetail = True, '%s (usbmux connection verified)' % ldetail
     else:
         aok, adetail = lok, ldetail
     items.append({
@@ -641,7 +641,7 @@ def check_environment():
         ddetail = 'USB communication is working, but no device was found. Connect and unlock your iPad.'
     else:
         dok = None
-        ddetail = '需要 usbmux Available后才能检测'
+        ddetail = 'Device detection requires a working usbmux connection.'
     items.append({
         'key': 'device',
         'label': 'iPad Connection',
@@ -654,9 +654,9 @@ def check_environment():
 
 
 def pip_install(spec=None, upgrade=True, user=False, log=None, timeout=1800):
-    """跑 pip install，输出实时喂给 log。返回 (ok, message)。
+    """Run pip install and stream its output to the log. Return (ok, message).
 
-    spec 可以是包名，也可以是 'pip' 这种要升级的组件。
+    spec can be a package name or a component such as 'pip' that needs upgrading.
     """
     if not spec:
         spec = REQUIRED_PACKAGE
@@ -693,13 +693,13 @@ def pip_install(spec=None, upgrade=True, user=False, log=None, timeout=1800):
 
 
 def install_apple_support(log=None, timeout=2400):
-    """用 winget 装 Apple 设备支持。返回 (ok, message)。
+    """Install Apple device support with winget. Return (ok, message).
 
-    装之前先 winget search 确认包真的存在，不硬猜包 id。
+    Run winget search first to confirm the package exists; do not guess package IDs.
     """
     ok, info = winget_state()
     if not ok:
-        return False, ('%s\n\n可手动下载安装：%s'
+        return False, ('%s\n\nYou can download and install it manually: %s'
                        % (info, APPLE_DOWNLOAD_URL))
 
     target = None
@@ -730,16 +730,16 @@ def install_apple_support(log=None, timeout=2400):
         return False, str(exc)
 
     if rc == 0:
-        return True, ('Installed: %s。\n'
+        return True, ('Installed: %s.\n'
                       'If your iPad is not detected after installation, restart your PC and try again.' % target)
     return False, _tail(out, 12)
 
 
 def open_url(url):
-    """用系统默认浏览器打开链接。返回是否成功。"""
+    """Open a link in the system default browser. Return whether it succeeded."""
     try:
         if os.name == 'nt':
-            os.startfile(url)  # noqa: S606 - 用户点按钮才会走到这里
+            os.startfile(url)  # noqa: S606 - This is called only after the user clicks the button
         else:
             import webbrowser
             webbrowser.open(url)

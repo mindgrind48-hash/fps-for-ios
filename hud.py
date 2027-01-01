@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""hud.py — iPad Metal HUD 命令行工具
+"""hud.py — iPad Metal HUD command-line tool
 
-图形界面版见 hud_gui.pyw（双击即可运行，无需命令行）。
+For the graphical interface, use the desktop launcher. Double-click its Windows startup script; no command line is needed.
 
-用法
+Usage
   python hud.py list
   python hud.py run com.mojang.minecraftpe
   python hud.py run com.mojang.minecraftpe --scale 0.35
-  python hud.py run com.mojang.minecraftpe --no-hud      # 对照组
+  python hud.py run com.mojang.minecraftpe --no-hud      # comparison run
 """
 
 import argparse
@@ -79,7 +79,7 @@ def main():
         description='Enable Apple's Metal Performance HUD for App Store apps on Windows'
                     '(live frame rate)',
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='示例:\n'
+        epilog='Examples:\n'
                '  python hud.py list\n'
                '  python hud.py run com.mojang.minecraftpe\n'
                '  python hud.py run com.mojang.minecraftpe --scale 0.35\n')

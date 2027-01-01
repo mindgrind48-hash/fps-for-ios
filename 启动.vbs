@@ -1,5 +1,5 @@
-' 启动 WPF UI 版 Metal HUD 启动器（无控制台窗口）。
-' 优先使用已构建的 exe；没有时用 启动.bat 构建并启动。
+' Start the WPF Metal HUD launcher without a console window.
+' Prefer the built EXE; otherwise use the batch launcher to build and start it.
 Dim fso, sh, here, exe, bat
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
@@ -11,5 +11,5 @@ If fso.FileExists(exe) Then
 ElseIf fso.FileExists(bat) Then
     sh.Run "cmd /c """ & bat & """", 0, False
 Else
-    MsgBox "未找到启动器或 启动.bat，请查看 README.md。", vbExclamation, "Metal HUD"
+    MsgBox "The launcher or batch file was not found. See README.md.", vbExclamation, "Metal HUD"
 End If

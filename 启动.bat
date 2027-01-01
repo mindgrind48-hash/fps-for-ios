@@ -1,6 +1,6 @@
 @echo off
-rem 启动 WPF UI 版 Metal HUD 启动器（Fluent 2）。
-rem 优先使用已构建的 exe；没有时尝试用 .NET SDK 构建后再启动。
+rem Start the Fluent 2 WPF Metal HUD launcher.
+rem Prefer an existing EXE; otherwise build with the .NET SDK and then start it.
 cd /d "%~dp0"
 
 set "EXE=wpf\MetalHudLauncher\bin\Release\net8.0-windows\MetalHudLauncher.exe"
@@ -12,18 +12,18 @@ if exist "%EXE%" (
 where dotnet >nul 2>nul
 if errorlevel 1 (
     echo.
-    echo 未找到 .NET SDK，也没有已构建的 %EXE%。
-    echo 请安装 .NET 8 SDK 后重新运行本脚本，或使用 dotnet publish 生成 dist。
-    echo 详见 README.md 的“快速开始”。
+    echo The .NET SDK was not found, and the EXE does not exist: %EXE%.
+    echo Install the .NET 8 SDK and run this script again, or use dotnet publish to create the output.
+    echo See “Quick Start” in README.md.
     echo.
     pause
     exit /b 1
 )
 
-echo 首次运行：正在构建 WPF 界面……
+echo First run: building the WPF interface…
 dotnet build "wpf\MetalHudLauncher\MetalHudLauncher.csproj" -c Release --nologo
 if errorlevel 1 (
-    echo 构建失败，请查看上方错误信息。
+    echo Build failed. Review the error messages above.
     pause
     exit /b 1
 )
@@ -31,5 +31,5 @@ if exist "%EXE%" (
     start "" "%EXE%" %*
     exit /b
 )
-echo 未找到构建产物，请检查 .NET SDK 配置。
+echo Build output was not found. Check your .NET SDK setup.
 pause

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""hud_bridge.py — WPF 前端与 hud_core.py 之间的 JSON-lines 桥。
+"""hud_bridge.py — JSON-lines bridge between the WPF frontend and hud_core.py.
 
-每条输出一行 JSON：{"type":"log","text":...} / {"type":"result",...}
-WPF 通过子进程调用：
+Each output line is a JSON object:{"type":"log","text":...} / {"type":"result",...}
+The WPF app calls this script as a subprocess:
     python hud_bridge.py refresh [--preview]
     python hud_bridge.py launch "<json>"
     python hud_bridge.py check
@@ -156,7 +156,7 @@ def _run_tasks(tasks):
     bad = [n for n, ok in results if not ok]
     log("")
     if bad:
-        log("有 %d 项没Success：%s" % (len(bad), ", ".join(bad)))
+        log("%d task(s) failed: %s" % (len(bad), ", ".join(bad)))
     else:
         log("All installation tasks completed. Checking the environment again…")
     return results
@@ -187,7 +187,7 @@ def cmd_installall(_args):
             lambda: core.install_apple_support(log=log)))
     if not tasks:
         log("No missing components. Nothing to install.")
-        log("如果 iPad 仍连不上，检查数据线, 解锁屏幕, 点“信任此电脑”。")
+        log("If your iPad still will not connect, check the cable, unlock the screen, and tap “Trust This Computer”.")
         result(ok=True, installed=[], failed=[])
         return 0
     log("%d component(s) need to be installed." % len(tasks))
