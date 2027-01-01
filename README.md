@@ -37,7 +37,7 @@ For the first launch, Windows may need permission to install Python packages. Th
 
 ## Build the Windows app
 
-The GitHub Actions workflow named **Windows EXE Build** runs the Python self-test, compiles the WPF application for Windows x64 as a self-contained .NET 8 app, packages the Python backend alongside it, and uploads a ZIP artifact.
+The GitHub Actions workflow named **Windows EXE Build** checks Python source syntax, compiles the WPF application for Windows x64 as a self-contained .NET 8 app, packages the Python backend alongside it, and uploads a ZIP artifact. The build does not need an attached iPhone.
 
 To build locally, install the .NET 8 SDK and run:
 
@@ -47,6 +47,13 @@ Copy-Item hud_bridge.py,hud_core.py,demo_data.py,requirements.txt,START_HERE.bat
 ```
 
 The published EXE is self-contained for .NET, but the Python backend still requires Python and `pymobiledevice3`. Install the Python dependency before launching.
+
+To run the deeper Python self-test locally after installing dependencies, run:
+
+```powershell
+python -m pip install -r requirements.txt
+python selftest.py
+```
 
 ## Important compatibility notes
 
