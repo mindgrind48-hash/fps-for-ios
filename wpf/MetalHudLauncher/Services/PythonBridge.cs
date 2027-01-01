@@ -37,12 +37,12 @@ public static class PythonBridge
         {
             if (!process.Start())
             {
-                return new BridgeRunResult(false, null, "无法启动 Python 进程。", -1);
+                return new BridgeRunResult(false, null, "Could not start the Python process.", -1);
             }
         }
         catch (Exception ex)
         {
-            return new BridgeRunResult(false, null, $"无法启动 Python（{AppPaths.Python}）：{ex.Message}", -1);
+            return new BridgeRunResult(false, null, $"Could not start Python ({AppPaths.Python} ): {ex.Message}", -1);
         }
 
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
@@ -78,7 +78,7 @@ public static class PythonBridge
                 }
                 catch (Exception ex)
                 {
-                    extraErrors.AppendLine($"[bridge] 无法解析 Python 输出：{ex.Message}");
+                    extraErrors.AppendLine($"[bridge] Could not parse Python output: {ex.Message}");
                 }
             }
             await process.WaitForExitAsync(ct);
