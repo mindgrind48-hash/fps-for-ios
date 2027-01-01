@@ -31,7 +31,7 @@ public sealed class AppInfo
     }
 
     [JsonIgnore]
-    public string KindLabel => Game ? "疑似游戏" : "应用";
+    public string KindLabel => Game ? "Potential Game" : "App";
 }
 
 public sealed class EnvItem
