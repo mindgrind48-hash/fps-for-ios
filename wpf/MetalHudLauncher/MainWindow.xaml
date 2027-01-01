@@ -131,7 +131,7 @@
                         Appearance="Transparent"
                         BorderThickness="0"
                         Click="Injector_Click"
-                        Content="Device端版本"
+                        Content="On-device Version"
                         Icon="{ui:SymbolIcon Open24}" />
                     <ui:Button
                         x:Name="ThemeButton"
