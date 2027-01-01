@@ -22,8 +22,8 @@ import hud_core as core
 def cmd_list(args):
     dev = core.probe_device()
     if dev is None:
-        print('[!] 没有检测到设备。插好数据线、解锁 iPad，'
-              '并在弹窗点“信任此电脑”。')
+        print('[!] No device detected. Connect the USB cable and unlock your iPad, '
+              'and tap “Trust This Computer” when prompted.')
         return 1
     print('[*] %s | %s | iPadOS %s | %s'
           % (dev['name'], dev['model'], dev['os'], dev['connection']))
@@ -34,16 +34,16 @@ def cmd_list(args):
         return 1
     for a in apps:
         print('%-46s %-24s %s'
-              % (a['bid'], a['name'], '疑似游戏' if a['game'] else ''))
-    print('--- 共 %d 个应用 ---' % len(apps))
+              % (a['bid'], a['name'], 'Potential game' if a['game'] else ''))
+    print('--- %d app(s) total ---' % len(apps))
     return 0
 
 
 def cmd_run(args):
     dev = core.probe_device()
     if dev is None:
-        print('[!] 没有检测到设备。插好数据线、解锁 iPad，'
-              '并在弹窗点“信任此电脑”。')
+        print('[!] No device detected. Connect the USB cable and unlock your iPad, '
+              'and tap “Trust This Computer” when prompted.')
         return 1
     print('[*] %s | iPadOS %s' % (dev['name'], dev['os']))
     try:
@@ -60,24 +60,24 @@ def cmd_run(args):
         return 1
 
     if args.shot:
-        print('[*] 等待 %.0f 秒后截图…' % args.shot_delay)
+        print('[*] Taking a screenshot in %.0f seconds…' % args.shot_delay)
         time.sleep(args.shot_delay)
         import subprocess
         subprocess.run(
             [core.PY, '-m', 'pymobiledevice3', 'developer', 'dvt',
              'screenshot', '--userspace', args.shot])
         if os.path.exists(args.shot):
-            print('[*] 已保存 %s (%d 字节)'
+            print('[*] Saved %s (%d bytes)'
                   % (args.shot, os.path.getsize(args.shot)))
         else:
-            print('[!] 截图失败')
+            print('[!] Screenshot failed')
     return 0
 
 
 def main():
     ap = argparse.ArgumentParser(
-        description='在 Windows 上给 App Store 应用开启 Metal Performance HUD'
-                    '（实时帧率）',
+        description='Enable Apple's Metal Performance HUD for App Store apps on Windows'
+                    '(live frame rate)',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='示例:\n'
                '  python hud.py list\n'
@@ -85,18 +85,18 @@ def main():
                '  python hud.py run com.mojang.minecraftpe --scale 0.35\n')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
-    p = sub.add_parser('list', help='列出设备上的应用及 bundle id')
+    p = sub.add_parser('list', help='List apps on the connected device and their bundle IDs')
     p.set_defaults(func=cmd_list)
 
-    p = sub.add_parser('run', help='带 HUD 启动一个应用')
-    p.add_argument('bundle', help='应用的 bundle id')
-    p.add_argument('--no-hud', action='store_true', help='不注入（对照组）')
-    p.add_argument('--scale', default=None, help='HUD 缩放，如 0.35')
-    p.add_argument('--align', default=None, help='HUD 对齐，如 top-right')
-    p.add_argument('--no-kill', action='store_true', help='不先结束旧实例')
-    p.add_argument('--shot', metavar='PNG', help='启动后截图存证')
+    p = sub.add_parser('run', help='Launch an app with the Metal HUD')
+    p.add_argument('bundle', help='The app's bundle ID')
+    p.add_argument('--no-hud', action='store_true', help='Launch without the HUD (comparison run)')
+    p.add_argument('--scale', default=None, help='HUD scale, e.g. 0.35')
+    p.add_argument('--align', default=None, help='HUD alignment, e.g. top-right')
+    p.add_argument('--no-kill', action='store_true', help='Do not close an existing app first')
+    p.add_argument('--shot', metavar='PNG', help='Save a screenshot after launch')
     p.add_argument('--shot-delay', type=float, default=15.0,
-                   help='截图前等待秒数，默认 15')
+                   help='Seconds to wait before taking the screenshot (default: 15)')
     p.set_defaults(func=cmd_run)
 
     args = ap.parse_args()
