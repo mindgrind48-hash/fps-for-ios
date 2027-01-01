@@ -20,7 +20,7 @@
                 VerticalAlignment="Center"
                 FontSize="12"
                 FontWeight="SemiBold"
-                Text="未连接" />
+                Text="Not Connected" />
         </StackPanel>
     </Border>
 </UserControl>
