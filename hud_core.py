@@ -77,17 +77,17 @@ def _run(args, timeout=240, _allow_fallback=True):
         )
         return p.returncode, p.stdout or '', p.stderr or ''
     except FileNotFoundError as exc:
-        raise HudError('找不到 Python 解释器：%s' % args[0]) from exc
+        raise HudError('Python interpreter not found: %s' % args[0]) from exc
     except subprocess.TimeoutExpired as exc:
-        raise HudError('命令超时（超过 %s 秒）' % timeout) from exc
+        raise HudError('Command timed out after %s seconds.' % timeout) from exc
     except OSError as exc:
         if not _allow_fallback:
-            raise HudError('无法启动子进程：%r' % (exc,)) from exc
+            raise HudError('Could not start subprocess: %r' % (exc,)) from exc
         return _run_via_files(args, timeout)
 
 
 def _run_via_files(args, timeout):
-    """管道不可用时的退路：把 stdout/stderr 重定向到临时文件。"""
+    """管道不Available时的退路：把 stdout/stderr 重定向到临时文件。"""
     import tempfile
 
     out_path = err_path = None
@@ -108,9 +108,9 @@ def _run_via_files(args, timeout):
             err = f.read()
         return p.returncode, out, err
     except subprocess.TimeoutExpired as exc:
-        raise HudError('命令超时（超过 %s 秒）' % timeout) from exc
+        raise HudError('Command timed out after %s seconds.' % timeout) from exc
     except Exception as exc:
-        raise HudError('无法启动子进程：%r' % (exc,)) from exc
+        raise HudError('Could not start subprocess: %r' % (exc,)) from exc
     finally:
         for path in (out_path, err_path):
             if path:
@@ -144,7 +144,7 @@ def _run_stream(args, timeout=1800, log=None, poll=0.4):
                 creationflags=_CREATE_NO_WINDOW)
         except OSError as exc:
             fout.close()
-            raise HudError('无法启动子进程：%r' % (exc,)) from exc
+            raise HudError('Could not start subprocess: %r' % (exc,)) from exc
 
         t0 = time.time()
         reader = open(path, 'rb')
@@ -180,7 +180,7 @@ def _run_stream(args, timeout=1800, log=None, poll=0.4):
         with open(path, 'rb') as f:
             text = f.read().decode('utf-8', 'replace')
         if rc == 124:
-            return 124, text + '\n（命令超时，已强制结束）'
+            return 124, text + '\n(Command timed out and was forcefully stopped.)'
         return rc, text
     finally:
         try:
@@ -199,7 +199,7 @@ def _load_json(txt):
     """pymobiledevice3 偶尔会在 JSON 前后带日志行，这里容错解析。"""
     txt = (txt or '').strip()
     if not txt:
-        raise ValueError('输出为空')
+        raise ValueError('Output was empty.')
     try:
         return json.loads(txt)
     except Exception:
@@ -212,7 +212,7 @@ def _load_json(txt):
                 return json.loads('\n'.join(lines[i:]))
             except Exception:
                 continue
-    raise ValueError('没有找到 JSON')
+    raise ValueError('No JSON data was found.')
 
 
 # ---------------------------------------------------------------- 设备
@@ -237,7 +237,7 @@ def probe_device():
         return None
     d = devs[0]
     return {
-        'name': d.get('DeviceName') or '未知设备',
+        'name': d.get('DeviceName') or 'Unknown Device',
         'model': d.get('ProductType') or '',
         'os': d.get('ProductVersion') or '',
         'build': d.get('BuildVersion') or '',
@@ -304,14 +304,14 @@ def fetch_apps(device_opts=DEFAULT_DEVICE_OPTS):
     if not txt:
         detail = (err or '').strip()[:300]
         if 'not connected' in detail.lower():
-            raise HudError('设备未连接。请插好数据线、解锁 iPad，'
-                           '并在弹窗中点“信任此电脑”。')
-        raise HudError('读取应用列表失败。\n%s' % (detail or '无输出'))
+            raise HudError('Device not connected. Connect the USB cable and unlock your iPad, '
+                           'and tap “Trust This Computer” when prompted.')
+        raise HudError('Could not read the app list.\n%s' % (detail or '无输出'))
 
     try:
         data = _load_json(txt)
     except Exception as exc:
-        raise HudError('无法解析应用列表（%s）。\n%s' % (exc, txt[:200])) from exc
+        raise HudError('Could not parse the app list (%s).\n%s' % (exc, txt[:200])) from exc
 
     seen = {}
     for a in data:
@@ -372,7 +372,7 @@ def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
     opts = list(device_opts)
 
     if kill_first:
-        say('结束已在运行的实例…')
+        say('Closing the existing app instance…')
         kill_app(bundle_id, opts)
         time.sleep(1.2)
 
@@ -382,7 +382,7 @@ def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
         cmd += ['--env', e]
     cmd += [bundle_id]
 
-    say('注入 %s' % ('、'.join(envs) if envs else '(无)'))
+    say('Enabling HUD environment: %s' % ('、'.join(envs) if envs else '(无)'))
     rc, out, err = _run(cmd, 300)
 
     msg = (out or '').strip() or (err or '').strip()
@@ -391,19 +391,19 @@ def launch(bundle_id, inject=True, scale=None, align=None, kill_first=True,
     if rc != 0:
         low = msg.lower()
         if 'not connected' in low:
-            hint = '设备未连接，请重新插线并在 iPad 上点“信任此电脑”。'
+            hint = 'Device not connected. Reconnect the USB cable and tap “Trust This Computer” on your iPad.'
         elif 'invalid' in low and 'service' in low:
-            hint = ('开发者服务不可用。请在界面点“依赖检查”，'
-                    '或手动执行：\n'
+            hint = ('Developer services are unavailable. Open “Environment” in the app, '
+                    'or run this command manually:\n'
                     'python -m pymobiledevice3 mounter auto-mount')
         elif 'not found' in low or 'no such' in low:
-            hint = '找不到该 bundle id，请点“刷新”重新读取应用列表。'
+            hint = 'Bundle ID not found. Click “Refresh” to reload the app list.'
         else:
-            hint = ('启动失败。部分游戏有反调试保护，会拒绝以调试方式启动，'
-                    '这类应用无法用本工具。')
+            hint = ('Launch failed. Some games have anti-debugging protection and may refuse developer-service launches. '
+                    'This tool cannot launch those apps.')
         return False, '%s\n\n%s' % (msg or '(无输出)', hint)
 
-    say('已启动：%s' % msg)
+    say('Launched: %s' % msg)
     return True, msg
 
 
@@ -448,7 +448,7 @@ def package_version(name):
 
 
 def pip_version():
-    """返回 pip 版本行；不可用返回 None。"""
+    """返回 pip 版本行；不Available返回 None。"""
     try:
         rc, out, err = _run([PY, '-m', 'pip', '--version'], 90)
     except HudError:
@@ -460,7 +460,7 @@ def pip_version():
 
 
 def _apple_support_dirs():
-    """磁盘上 Apple 移动设备支持组件的可能位置。"""
+    """磁盘上 Apple Mobile Device Support组件的可能位置。"""
     pf = os.environ.get('ProgramFiles') or r'C:\Program Files'
     pf86 = os.environ.get('ProgramFiles(x86)') or r'C:\Program Files (x86)'
     cands = [
@@ -506,14 +506,14 @@ def _apple_services():
 
 
 def apple_support_state():
-    """本地探测 Apple 移动设备支持组件。返回 (ok, detail)。只读，不联网。"""
+    """本地探测 Apple Mobile Device Support组件。返回 (ok, detail)。只读，不联网。"""
     dirs = _apple_support_dirs()
     svcs = _apple_services()
     if dirs:
-        return True, '已安装（%s）' % dirs[0]
+        return True, 'Installed (%s)' % dirs[0]
     if svcs:
-        return True, '已安装（服务 %s）' % '、'.join(svcs[:2])
-    return False, '未检测到 Apple 移动设备支持组件'
+        return True, 'Installed (service: %s)' % '、'.join(svcs[:2])
+    return False, 'Apple Mobile Device Support was not detected.'
 
 
 def usbmux_state():
@@ -529,22 +529,22 @@ def usbmux_state():
     txt = (out or '').strip()
     if rc != 0:
         lines = [l for l in ((err or out) or '').strip().splitlines() if l.strip()]
-        return False, (lines[-1] if lines else 'usbmux 调用失败')[:160], []
+        return False, (lines[-1] if lines else 'usbmux command failed')[:160], []
     try:
         data = _load_json(txt)
     except Exception:
-        return False, 'usbmux 返回了无法解析的内容', []
+        return False, 'usbmux returned data that could not be parsed.', []
     if not isinstance(data, list):
-        return False, 'usbmux 返回结构异常', []
-    return True, '可用', [d for d in data if isinstance(d, dict)]
+        return False, 'usbmux returned an unexpected data structure.', []
+    return True, 'Available', [d for d in data if isinstance(d, dict)]
 
 
 def winget_state():
-    """winget 是否可用。返回 (ok, 版本行或原因)。"""
+    """winget 是否Available。返回 (ok, 版本行或原因)。"""
     try:
         rc, out, err = _run(['winget', '--version'], 90)
     except HudError:
-        return False, '未找到 winget（可在 Microsoft Store 安装“应用安装程序”）'
+        return False, 'winget was not found. Install “App Installer” from the Microsoft Store.'
     if rc != 0:
         # Windows 退出码有时以无符号 32 位回来，有时是有符号，
         # 统一掩到 32 位再比，两种写法都能认出 0x8A150001。
@@ -554,9 +554,9 @@ def winget_state():
         # 在非交互会话（服务、被沙箱包裹的父进程）里跑 winget 很常见，
         # 用户双击启动时一般不会遇到。
         if rc_u == 0x8A150001 or '8a150001' in msg.lower():
-            return False, ('winget 在当前会话中无法运行（0x8A150001），'
-                           '双击启动本程序通常就正常了')
-        return False, msg or ('winget 调用失败（退出码 0x%08X）' % rc_u)
+            return False, ('winget cannot run in this session (0x8A150001). '
+                           'Launching this app by double-clicking it usually works.')
+        return False, msg or ('winget failed (exit code 0x%08X).' % rc_u)
     lines = (out or err).strip().splitlines()
     return True, (lines[0].strip() if lines else 'winget')
 
@@ -577,7 +577,7 @@ def check_environment():
     info = python_info()
     items.append({
         'key': 'python',
-        'label': 'Python 解释器',
+        'label': 'Python Interpreter',
         'ok': info['ok'],
         'detail': '%s　%s' % (info['version'], info['exe']),
         'fix': None if info['ok'] else 'browser_python',
@@ -588,7 +588,7 @@ def check_environment():
         'key': 'pip',
         'label': 'pip',
         'ok': bool(pipv),
-        'detail': pipv or '不可用，建议重装 Python 并勾选 pip',
+        'detail': pipv or '不Available，建议重装 Python 并勾选 pip',
         'fix': None if pipv else 'pip',
     })
 
@@ -597,17 +597,17 @@ def check_environment():
         'key': REQUIRED_PACKAGE,
         'label': REQUIRED_PACKAGE,
         'ok': bool(pkg),
-        'detail': ('已安装 %s' % pkg) if pkg else '未安装（USB 通信全靠它）',
+        'detail': ('Installed: %s' % pkg) if pkg else 'Not installed (required for USB communication).',
         'fix': REQUIRED_PACKAGE,
     })
 
     if pkg:
         uok, udetail, devs = usbmux_state()
     else:
-        uok, udetail, devs = None, '需要先安装 %s' % REQUIRED_PACKAGE, []
+        uok, udetail, devs = None, 'Install %s first.' % REQUIRED_PACKAGE, []
     items.append({
         'key': 'usbmux',
-        'label': 'usbmux 通信',
+        'label': 'usbmux Connection',
         'ok': uok,
         'detail': udetail,
         # If usbmux is unavailable on Windows, offer the Apple driver installer.
@@ -617,12 +617,12 @@ def check_environment():
     lok, ldetail = apple_support_state()
     if uok:
         # 实测能通，比查文件可靠，就算本地没找到痕迹也判为就绪
-        aok, adetail = True, '%s（usbmux 实测可用）' % ldetail
+        aok, adetail = True, '%s（usbmux 实测Available）' % ldetail
     else:
         aok, adetail = lok, ldetail
     items.append({
         'key': 'apple_driver',
-        'label': 'Apple 移动设备支持',
+        'label': 'Apple Mobile Device Support',
         'ok': aok,
         'detail': adetail,
         'fix': 'apple',
@@ -632,19 +632,19 @@ def check_environment():
         d = devs[0]
         dok = True
         ddetail = '%s · %s %s · %s' % (
-            d.get('DeviceName') or '未知设备',
+            d.get('DeviceName') or 'Unknown Device',
             d.get('DeviceClass') or '',
             d.get('ProductVersion') or '',
             d.get('ConnectionType') or 'USB')
     elif uok:
         dok = False
-        ddetail = '通信正常，但没有设备。插线并解锁 iPad。'
+        ddetail = 'USB communication is working, but no device was found. Connect and unlock your iPad.'
     else:
         dok = None
-        ddetail = '需要 usbmux 可用后才能检测'
+        ddetail = '需要 usbmux Available后才能检测'
     items.append({
         'key': 'device',
-        'label': 'iPad 连接',
+        'label': 'iPad Connection',
         'ok': dok,
         'detail': ddetail,
         'fix': None,
@@ -676,17 +676,17 @@ def pip_install(spec=None, upgrade=True, user=False, log=None, timeout=1800):
         return False, str(exc)
 
     if rc == 0:
-        return True, '安装完成。' + (
+        return True, 'Installation complete.' + (
             '\n' + _tail(out, 3) if _tail(out, 3) else '')
 
     tail = _tail(out, 12)
     low = (out or '').lower()
     if 'access is denied' in low or 'permissionerror' in low \
             or 'winerror 5' in low:
-        tail += ('\n\n提示：当前 Python 装在需要管理员权限的目录。'
-                 '请关掉本程序，右键“以管理员身份运行”再试。')
+        tail += ('\n\nTip: Python is installed in a directory that requires administrator privileges.'
+                 'Close this app, right-click it, and choose “Run as administrator”.')
     elif 'no matching distribution' in low or 'could not find a version' in low:
-        tail += '\n\n提示：检查网络/代理。国内可加镜像源，例如\n' \
+        tail += '\n\nTip: Check your network or proxy settings. You can use a package mirror, for example:\n' \
                 '  pip install -U pymobiledevice3 -i ' \
                 'https://pypi.tuna.tsinghua.edu.cn/simple'
     return False, tail
@@ -715,8 +715,8 @@ def install_apple_support(log=None, timeout=2400):
             break
 
     if target is None:
-        return False, ('winget 源里没找到 Apple 设备支持包。\n'
-                       '请点旁边的“去下载”，或手动访问：\n%s'
+        return False, ('The winget sources do not contain an Apple device support package.\n'
+                       'Click “Download” next to this item, or visit:\n%s'
                        % APPLE_DOWNLOAD_URL)
 
     args = ['winget', 'install', '--id', target, '--exact',
@@ -730,8 +730,8 @@ def install_apple_support(log=None, timeout=2400):
         return False, str(exc)
 
     if rc == 0:
-        return True, ('已安装 %s。\n'
-                      '如果马上插 iPad 没反应，重启一次电脑再试。' % target)
+        return True, ('Installed: %s。\n'
+                      'If your iPad is not detected after installation, restart your PC and try again.' % target)
     return False, _tail(out, 12)
 
 
